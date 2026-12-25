@@ -26,17 +26,19 @@ export async function start() {
   shared = { ...EMPTY, ...s };
   timerRuns = !!m;
 }
-export const view = () => ({ connected: !!mine(), history: timerRuns || !!mine()?.history, client_id: shared.client_id, known: shared.known.length, top: shared.top.map((a) => a.name), redirect: redirect(), lists: shared.lists });
+export const view = () => ({ connected: !!mine(), timer: timerRuns, timerCode: !!timerCode, history: timerRuns || !!mine()?.history, client_id: shared.client_id, known: shared.known.length, top: shared.top.map((a) => a.name), redirect: redirect(), lists: shared.lists });
 
 /* ---------- Anmelden ---------- */
 const b64 = (b            ) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 const random = () => b64(crypto.getRandomValues(new Uint8Array(48)));
-export async function login(id        )                  {
+/** `timer`: Zugang für den stündlichen Zeitplan. Der darf nur den Hörverlauf lesen und braucht am Ende das Client secret. */
+export async function login(id        , timer = false)                  {
   id = id.trim();
   if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error("Das ist keine Client ID. Sie hat 32 Zeichen, nur Ziffern und a bis f");
   const state = random(), verifier = random();
   const challenge = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-  sessionStorage.setItem(PENDING, JSON.stringify({ state, verifier, id }));
+  sessionStorage.setItem(PENDING, JSON.stringify({ state, verifier, id, timer }));
+  if (timer) return `${ACCOUNTS}/authorize?` + new URLSearchParams({ response_type: "code", client_id: id, scope: HISTORY, redirect_uri: redirect(), state });
   return `${ACCOUNTS}/authorize?` + new URLSearchParams({ response_type: "code", client_id: id, scope: SCOPES, redirect_uri: redirect(), state, code_challenge_method: "S256", code_challenge: challenge });
 }
 /** Rücksprung von Spotify. Liefert null, wenn die Seite ganz normal geöffnet wurde. */
@@ -48,11 +50,29 @@ export async function comeBack()                         {
   sessionStorage.removeItem(PENDING);
   if (!p || p.state !== q.get("state")) return "Die Antwort passt nicht zur Anmeldung, bitte nochmal verbinden";
   if (!q.get("code")) return "Du hast die Verbindung bei Spotify abgelehnt";
+  if (p.timer) { timerCode = { id: p.id, code: q.get("code")  }; return "zeitplan"; }
   try {
     await fetchToken(p.id, { grant_type: "authorization_code", code: q.get("code") , redirect_uri: redirect(), code_verifier: p.verifier });
     if (shared.client_id !== p.id) await save("Spotify verbunden", (s) => { s.client_id = p.id; });
     return "ok";
   } catch (e) { return (e         ).message; }
+}
+let timerCode                                      = null;
+/** Tauscht die Zustimmung gegen den Zugang für den Zeitplan. Secret und Zugang bleiben nur im Arbeitsspeicher. */
+export async function timerToken(secret        )                  {
+  secret = secret.trim();
+  if (!timerCode) throw new Error("Bitte fang nochmal mit „Bei Spotify zustimmen“ an");
+  if (!/^[0-9a-f]{32}$/i.test(secret)) throw new Error("Das ist kein Client secret. Es hat 32 Zeichen, nur Ziffern und a bis f");
+  if (secret === timerCode.id) throw new Error("Das ist die Client ID. Hier gehört das Client secret hin");
+  const r = await fetch(`${ACCOUNTS}/api/token`, {
+    method: "POST", referrerPolicy: "no-referrer", headers: { Authorization: "Basic " + btoa(`${timerCode.id}:${secret}`) },
+    body: new URLSearchParams({ grant_type: "authorization_code", code: timerCode.code, redirect_uri: redirect() }),
+  }).catch(() => { throw new Error("Spotify ist nicht erreichbar"); });
+  const v = await r.json().catch(() => ({}));
+  if (v.error === "invalid_client") throw new Error("Dieses Client secret passt nicht zu deiner Client ID");
+  timerCode = null; // gilt nur einmal
+  if (!v.refresh_token) throw new Error("Das hat zu lange gedauert. Bitte fang nochmal mit „Bei Spotify zustimmen“ an");
+  return v.refresh_token;
 }
 export const disconnect = () => { localStorage.removeItem(BOX); token = null; };
 

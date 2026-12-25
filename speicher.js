@@ -26,7 +26,7 @@ export async function signIn(repo        , key        ) {
   const a = { repo: repo.trim(), key: key.trim() };
   if (!/^[\w.-]+\/[\w.-]+$/.test(a.repo)) throw new Error("Das Projekt schreibt man so: name/cratedive-data");
   if (!a.key.startsWith("github_pat_")) throw new Error("Bitte nimm einen „Fine-grained“-Schlüssel. Er beginnt mit github_pat_ und öffnet nur dieses eine Projekt");
-  const r = await call(url("", a), a);
+  const r = await call(url("", a), a).catch((e) => { throw e.status === 401 ? new Error("Dieser Schlüssel stimmt nicht oder ist abgelaufen. Kopier ihn nochmal ganz oder mach einen neuen") : e; });
   if (!r.ok) throw new Error("Dieses Projekt gibt es nicht, oder der Schlüssel darf nicht hinein");
   const info = await r.json();
   if (info.private !== true) throw new Error("Halt: Dieses Projekt ist öffentlich. Stell es auf GitHub erst auf „Private“");

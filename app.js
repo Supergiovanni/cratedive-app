@@ -6,7 +6,7 @@ import * as spotifyLogin from "./spotify.js";
                                                                                  
                                                      
                     
-                                                                                                                                                            
+                                                                                                                                                                                                
 
 const h =                                      (tag        , props                          = {}, ...kids                          )    => {
   const e = document.createElement(tag)     ;
@@ -50,6 +50,41 @@ async function syncSpotify() {
   restart(queue.slice(0, 1));
   if (view === "einstellungen") draw.einstellungen();
 }
+const link = (href        , text        ) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+/** Kopiert, ohne den Wert zu zeigen. */
+function copyButton(text        , label = "Kopieren") {
+  const b = h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert"; setTimeout(() => (b.textContent = label), 2500); } catch { tell("Kopieren hat der Browser nicht erlaubt."); } } }, label);
+  return b;
+}
+/** Der stündliche Zeitplan. Zugang und Client secret stehen nur hier im Arbeitsspeicher, bis die Seite zugeht. */
+let timerAccess                                           = null;
+function timerSettings()                {
+  if (!spotify.connected) return [];
+  const github = "https://github.com/" + repoName(), box = (...c       ) => h("div", { className: "zeitplan" }, ...c);
+  const head = (note        ) => h("header", {}, h("h2", {}, "Hörverlauf"), h("p", {}, note));
+  const agree = (label        , className        ) => { const b = h("button", { className, onclick: () => working(b, "Öffnet Spotify …", async () => { location.href = (await api                 ("spotify/start", { client_id: spotify.client_id, timer: true })).url; }) }, label); return b; };
+  if (timerAccess) {
+    const row = (name        , value        ) => h("li", {}, h("code", {}, name), " ", copyButton(name, "Name kopieren"), " ", copyButton(value, "Wert kopieren"));
+    return [box(head("Fast fertig. GitHub braucht jetzt drei Werte."),
+      h("ol", { className: "schritte" },
+        h("li", {}, "Öffne ", link(github + "/settings/secrets/actions/new", "Neues Secret bei GitHub"), " dreimal und trag jedes Mal Namen und Wert ein:",
+          h("ul", { className: "werte" }, row("SPOTIFY_CLIENT_ID", spotify.client_id), row("SPOTIFY_CLIENT_SECRET", timerAccess.secret), row("SPOTIFY_REFRESH_TOKEN", timerAccess.token))),
+        h("li", {}, "Gibt es die drei schon, ersetz nur SPOTIFY_REFRESH_TOKEN: ", link(github + "/settings/secrets/actions", "Alle Secrets"), "."),
+        h("li", {}, "Starte ihn einmal selbst: ", link(github + "/actions/workflows/hoerverlauf.yml", "Hörverlauf"), " → „Run workflow“. Ein grüner Haken heißt, es läuft."))),
+      h("div", { className: "reihe" }, h("button", { className: "haupttat", onclick: () => { timerAccess = null; draw.einstellungen(); } }, "Fertig"))];
+  }
+  if (spotify.timerCode) {
+    const secret = h                  ("input", { type: "text", className: "geheim", maxLength: 40, placeholder: "Client secret", "aria-label": "Client secret", autocomplete: "off", spellcheck: false }), go = h("button", { className: "haupttat" }, "Weiter");
+    return [box(head("Spotify hat zugestimmt. Mach innerhalb von zehn Minuten weiter."),
+      h("ol", { className: "schritte" },
+        h("li", {}, "Öffne deine App im ", link("https://developer.spotify.com/dashboard/" + spotify.client_id, "Spotify-Dashboard"), " und drück auf „View client secret“."),
+        h("li", {}, "Füg es hier ein. Es wird nirgends gespeichert.")),
+      h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, "Prüft …", async () => { const { token } = await api                   ("spotify/timer", { secret: secret.value }); timerAccess = { secret: secret.value.trim(), token }; spotify = await api         ("spotify"); draw.einstellungen(); }); } }, secret, go))];
+  }
+  return spotify.timer
+    ? [box(head("Läuft. GitHub merkt sich jede Stunde, was du gehört hast. Nach 180 Tagen will Spotify eine neue Zustimmung."), h("div", { className: "reihe" }, agree("Zugang erneuern", "still")))]
+    : [box(head("GitHub kann jede Stunde nachsehen, was du gehört hast, auch wenn dein PC und dein Handy aus sind. Sonst kennt die Statistik nur die letzten 50 Songs."), h("div", { className: "reihe" }, agree("Bei Spotify zustimmen", "haupttat")))];
+}
 function spotifySettings()                {
   const head = (note        ) => h("header", {}, h("h2", {}, "Spotify"), h("p", {}, note));
   if (spotify.connected) {
@@ -59,12 +94,11 @@ function spotifySettings()                {
       spotify.top.length ? h("p", { className: "leer" }, "Fließt in deine Vorschläge ein: " + spotify.top.join(", ")) : null , h("div", { className: "reihe" }, again, cut)].filter(Boolean);
   }
   const id = h                  ("input", { type: "text", maxLength: 40, value: spotify.client_id, placeholder: "Client ID", "aria-label": "Client ID", autocomplete: "off", spellcheck: false });
-  const copy = h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(spotify.redirect); copy.textContent = "Kopiert"; } catch { tell("Kopieren ging nicht. Markier die Adresse und kopier sie selbst."); } } }, "Kopieren");
   const go = h("button", { className: "haupttat" }, "Verbinden");
   return [head("Einmal einrichten, dann kennt die App deine Musik und legt Playlists direkt in Spotify an."),
     h("ol", { className: "schritte" },
       h("li", {}, "Öffne das ", h("a", { href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noopener" }, "Spotify-Dashboard"), ", melde dich an und drück auf „Create app“. Name und Beschreibung sind egal."),
-      h("li", {}, "Trag bei „Redirect URIs“ genau das ein: ", h("code", {}, spotify.redirect), " ", copy),
+      h("li", {}, "Trag bei „Redirect URIs“ genau das ein: ", h("code", {}, spotify.redirect), " ", copyButton(spotify.redirect)),
       h("li", {}, "Kreuz „Web API“ an und speicher."),
       h("li", {}, "Kopier die „Client ID“ hierher. Das „Client secret“ brauchst du nicht.")),
     h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, "Öffnet Spotify …", async () => { location.href = (await api                 ("spotify/start", { client_id: id.value })).url; }); } }, id, go)];
@@ -687,6 +721,7 @@ const draw                           = {
       toggleBox("bw", "Schwarz-Weiß", "Lässt sich mit jeder Stufe kombinieren."),
       battery ? toggleBox("auto", "Bei wenig Akku automatisch sparen", "Ab 20 Prozent ohne Ladekabel schaltet die App auf Sparsam.") : null,
       ...spotifySettings(),
+      ...timerSettings(),
       h("header", {}, h("h2", {}, "Gesperrte Künstler"), h("p", {}, "Diese Künstler werden dir nie vorgeschlagen.")),
       h("form", { onsubmit: (e       ) => { e.preventDefault(); if (f.value.trim()) void block(f.value.trim(), true); } }, f, h("button", { className: "haupttat" }, "Sperren")),
       data.blocked.length ? h("ul", {}, ...data.blocked.map((n) => h("li", {}, h("b", {}, n), h("button", { onclick: () => block(n, false) }, "Freigeben")))) : h("p", { className: "leer" }, "Gerade ist niemand gesperrt."),
@@ -711,13 +746,30 @@ function accountSettings()                {
   return [h("header", {}, h("h2", {}, "Swipes"), h("p", {}, "Playlists und Hörverlauf bleiben beim Zurücksetzen erhalten. Vorher wird gesichert.")), h("div", { className: "reihe" }, reset),
     h("header", {}, h("h2", {}, "Gerät"), h("p", {}, `Deine Daten liegen in ${repoName()}. Beim Abmelden werden Schlüssel und Kopien hier gelöscht.`)), h("div", { className: "reihe" }, out)];
 }
+/** Leere Vorlage für den privaten Speicher, zum Beispiel "Supergiovanni/cratedive-vorlage". Bleibt leer, bis es sie öffentlich gibt. */
+const TEMPLATE = "";
+/** Alles, was man vor dem ersten Öffnen bei GitHub braucht, mit vorausgefüllten Seiten. */
+function firstSteps(repo                  ) {
+  const [from, name] = TEMPLATE.split("/"), store = "https://github.com/new?" + new URLSearchParams({ name: "cratedive-data", visibility: "private", ...(TEMPLATE && { template_owner: from, template_name: name }) });
+  const key = link("", "Schlüssel anlegen")                     ;
+  const aim = () => { key.href = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Cratedive " + (matchMedia("(pointer: coarse)").matches ? "Handy" : "PC"), expires_in: "90", contents: "write", ...(/^[\w.-]+\/./.test(repo.value) && { target_name: repo.value.split("/")[0] }) }); };
+  repo.addEventListener("input", aim);
+  aim();
+  return h("details", {}, h("summary", {}, "Neu hier? So richtest du es ein"),
+    h("ol", { className: "schritte" },
+      h("li", {}, link(store, "Privaten Speicher anlegen"), ". Es ist schon alles ausgefüllt. Lass „Private“ stehen und drück auf „Create repository“."),
+      h("li", {}, key, ". Wähl „Only select repositories“ und dort nur „cratedive-data“. Dann ganz unten „Generate token“."),
+      h("li", {}, "Kopier den Schlüssel und füg ihn hier unten ein. GitHub zeigt ihn nur einmal."),
+      h("li", {}, "Will der Browser ihn als Passwort speichern, lehn ab.")),
+    h("p", {}, "Schon eingerichtet und der Schlüssel ist nach 90 Tagen abgelaufen? Dann reichen Schritt 2 und 3."));
+}
 /** Erster Start auf einem Gerät: nach dem Schlüssel fragen. */
 function welcome() {
   const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
   const repo = h                  ("input", { type: "text", value: owner && owner + "/cratedive-data", placeholder: "dein-name/cratedive-data", "aria-label": "Privates Projekt", autocomplete: "off", spellcheck: false });
   const key = h                  ("input", { type: "text", className: "geheim", placeholder: "github_pat_…", "aria-label": "Schlüssel", autocomplete: "off", spellcheck: false });
   const go = h("button", { className: "haupttat" }, "Öffnen"), problem = h("p", { className: "hinweis", role: "alert" });
-  body.replaceChildren(h("main", {}, h("section", { className: "willkommen" }, h("h1", {}, "Cratedive"), h("p", {}, "Diese Seite ist leer, bis du dein privates GitHub-Projekt aufschließt. Der Schlüssel bleibt auf diesem Gerät."),
+  body.replaceChildren(h("main", {}, h("section", { className: "willkommen" }, h("h1", {}, "Cratedive"), h("p", {}, "Diese Seite ist leer, bis du dein privates GitHub-Projekt aufschließt. Der Schlüssel bleibt auf diesem Gerät."), firstSteps(repo),
     h("form", { onsubmit: async (e       ) => { e.preventDefault(); (go                     ).disabled = true; problem.textContent = "Prüft …"; try { await signIn(repo.value, key.value); location.reload(); } catch (x) { problem.textContent = (x         ).message + "."; (go                     ).disabled = false; } } },
       h("label", {}, "Privates Projekt", repo), h("label", {}, "Schlüssel", key), go), problem)));
 }
@@ -807,7 +859,8 @@ async function boot() {
   restart();
   if (!back) return;
   go("einstellungen");
-  document.querySelector(".schritte, .reihe")?.scrollIntoView({ block: "center" });
+  document.querySelector(back === "zeitplan" ? ".zeitplan" : ".schritte, .reihe")?.scrollIntoView({ block: "center" });
+  if (back === "zeitplan") return;
   if (back !== "ok") return tell(back);
   tell("Verbunden. Ich lese jetzt, welche Songs du schon kennst …");
   try { await syncSpotify(); tell(`Fertig. ${spotify.known.toLocaleString("de")} bekannte Songs werden nicht mehr vorgeschlagen.`); } catch (e) { complain(e); }

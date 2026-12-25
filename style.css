@@ -178,3 +178,7 @@ section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{
 @media(pointer:coarse) and (orientation:portrait){.tisch{--d:min(84cqh,72.5cqw);width:calc(var(--d)*1.37)}.deck{left:calc(var(--d)*.075)}}
 .text h1{padding-bottom:.14em;margin-bottom:-.08em}
 .zweite{justify-self:center;display:inline-block;margin-top:5px;padding:3px 13px;border-radius:99px;background:var(--ak);color:var(--akt);font-weight:700;opacity:1}
+
+/* ---------- Einrichten ---------- */
+.zeitplan header{padding-top:46px}.werte{display:grid;gap:12px;margin:10px 0 4px}.sperren .werte code{display:table}.sperren .werte button{padding:8px 0;margin-right:16px}
+.willkommen details{background:var(--fl);border-radius:16px;padding:0 18px}.willkommen summary{cursor:pointer;font-weight:700;padding:14px 0}.willkommen details .schritte{padding:0 0 12px 20px;list-style:decimal}.willkommen details p{opacity:.85;font-size:15px;padding-bottom:16px}
