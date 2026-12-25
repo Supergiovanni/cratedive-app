@@ -134,3 +134,5 @@ section:not(.entdecken){padding:14px 18px 0}section:not(.entdecken) header{paddi
 
 /* ---------- Anmelden ---------- */
 .willkommen{display:grid;gap:18px;align-content:center;max-width:560px!important;min-height:100dvh}.willkommen h1{font-size:clamp(38px,9vw,64px);line-height:1}.willkommen form{display:grid;gap:16px}.willkommen label{display:grid;gap:6px;font-weight:600}.willkommen input{padding:13px 16px;border-radius:12px;border:2px solid var(--li);background:var(--fl);color:inherit;font:inherit;font-weight:400}.willkommen .haupttat{justify-self:start}.neu-anmelden{position:fixed;left:50%;bottom:8dvh;translate:-50%}
+/* Verdeckt, aber kein Passwortfeld: Sonst legt der Browser den Schlüssel in seinem Konto ab und verteilt ihn auf andere Geräte. */
+.geheim{-webkit-text-security:disc}

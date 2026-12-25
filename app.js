@@ -496,6 +496,10 @@ function status() {
   if (on) startPulse();
 }
 audio.onplay = audio.onpause = audio.onended = status;
+/** Am Handy verstummt die Musik beim Verlassen. Am PC darf sie hinter anderen Fenstern weiterlaufen. */
+const leave = () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) audio.pause(); };
+addEventListener("visibilitychange", leave);
+audio.addEventListener("play", leave);
 let tick = 0;
 audio.ontimeupdate = () => {
   if (playing !== queue[0]?.id || (level() === "extrem" && performance.now() - tick < 1000)) return;
@@ -628,7 +632,7 @@ function accountSettings()                {
 function welcome() {
   const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
   const repo = h                  ("input", { type: "text", value: owner && owner + "/cratedive-data", placeholder: "dein-name/cratedive-data", "aria-label": "Privates Projekt", autocomplete: "off", spellcheck: false });
-  const key = h                  ("input", { type: "password", placeholder: "github_pat_…", "aria-label": "Schlüssel", autocomplete: "off", spellcheck: false });
+  const key = h                  ("input", { type: "text", className: "geheim", placeholder: "github_pat_…", "aria-label": "Schlüssel", autocomplete: "off", spellcheck: false });
   const go = h("button", { className: "haupttat" }, "Öffnen"), problem = h("p", { className: "hinweis", role: "alert" });
   body.replaceChildren(h("main", {}, h("section", { className: "willkommen" }, h("h1", {}, "Cratedive"), h("p", {}, "Diese Seite ist leer, bis du dein privates GitHub-Projekt aufschließt. Der Schlüssel bleibt auf diesem Gerät."),
     h("form", { onsubmit: async (e       ) => { e.preventDefault(); (go                     ).disabled = true; problem.textContent = "Prüft …"; try { await signIn(repo.value, key.value); location.reload(); } catch (x) { problem.textContent = (x         ).message + "."; (go                     ).disabled = false; } } },
