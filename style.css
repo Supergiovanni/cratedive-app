@@ -153,3 +153,27 @@ section:not(.entdecken){padding:14px 18px 0}section:not(.entdecken) header{paddi
 .kiste p,.faecher kbd{display:none}.kiste .abbruch{display:block;padding:10px;text-decoration:underline;text-underline-offset:4px}.karte[data-wartet]{transform:translateX(calc(var(--d)*.4)) rotate(35deg)}}
 [data-leistung=extrem] .kiste{box-shadow:none;border-color:#4a4a4a}[data-leistung=extrem] .huelle{display:none}
 .flug{position:fixed;z-index:80;aspect-ratio:1;pointer-events:none}
+
+/* ---------- Handy: Menü unten, große Platte, alles in Daumennähe ---------- */
+.haupt svg,.nur-handy{display:none!important}
+@media(pointer:coarse){.fader{display:none}*{scrollbar-width:none}}
+@media(max-width:760px),(orientation:portrait){
+body{grid-template-rows:minmax(0,1fr) auto;padding-top:env(safe-area-inset-top)}
+.haupt{order:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:7px 4px calc(7px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--schatten) 45%,var(--grund));font-size:11px;letter-spacing:-.02em}
+.haupt button{display:grid;justify-items:center;gap:3px;padding:4px 0;min-height:50px;opacity:.75}.haupt [aria-current=page]{background:none;color:var(--ak)}
+.haupt svg{display:block!important;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.entdecken header{padding:10px 16px 0}.entdecken .kategorien{display:none}
+.kontext{gap:10px}.kontext label{flex:1;min-width:0;display:grid;gap:3px}.nur-handy{display:grid!important}.kontext span{font-size:13px;padding-left:13px}.kontext select{width:100%;max-width:none;min-height:42px;font-size:16px;text-overflow:ellipsis}
+.buehne{grid-template:"s s s" minmax(0,1fr) "t t t" auto "n b j" auto "w w w" auto/minmax(0,1fr) auto minmax(0,1fr);padding:4px 16px 6px;column-gap:8px}
+.text{display:grid;align-content:center;min-height:112px;padding:4px 0 0}.text h1{font-size:clamp(23px,6.9vw,44px)}.grund{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nein,.ja,.bisschen{height:56px;margin:8px 0 0;padding:0 8px;font-size:20px;border-width:2.5px}.bisschen{padding:0 15px;font-size:15.5px}
+.buehne[data-zug=ja] .ja,.buehne[data-zug=nein] .nein,.buehne[data-zug=bisschen] .bisschen,.buehne[data-treffer=ja] .ja,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=bisschen] .bisschen{scale:1.1}
+.werkzeug{width:100%;justify-content:space-between;padding:2px 6px 0}.werkzeug button{min-height:42px}
+section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{gap:8px 16px}
+.zahlen{display:grid!important;grid-template-columns:1fr 1fr}
+.leiste .kategorien,.rang .kategorien{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 34px),#0000);mask:linear-gradient(90deg,#000 calc(100% - 34px),#0000);padding-right:34px}
+.fehler{bottom:84px!important}
+}
+/* Ohne Lautstärkeregler wird das Gerät schmaler und die Platte größer. */
+@media(pointer:coarse) and (orientation:portrait){.tisch{--d:min(84cqh,72.5cqw);width:calc(var(--d)*1.37)}.deck{left:calc(var(--d)*.075)}}
+.text h1{padding-bottom:.14em;margin-bottom:-.08em}

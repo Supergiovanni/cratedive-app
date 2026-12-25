@@ -182,6 +182,7 @@ const LEVELS                                  = {
   extrem: ["Extrem sparen", "Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text."],
 };
 const prefs = { ask: true, level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
+if (matchMedia("(pointer: coarse)").matches) prefs.volume = 1; // Handys haben eigene Lautstärketasten
 const keep = () => localStorage.setItem("einstellungen", JSON.stringify(prefs));
 let battery      = null, low = false;
 const level = ()        => (prefs.auto && low && prefs.level !== "extrem" ? "sparen" : prefs.level);
@@ -388,9 +389,10 @@ function drawContext() {
     const v = choice.value;
     if (v === "frage" || v === "frei") { prefs.ask = v === "frage"; keep(); aim(null); drawContext(); } else aim(Number(v));
     choice.blur(); // sonst verstellen A, W, S und D die Auswahl
-  } }, option("frage", "jedes Mal fragen"), option("frei", "nur Gewischt"),
+  } }, option("frage", "immer fragen"), option("frei", "nur Gewischt"),
     ...(data.playlists.length ? [h("optgroup", { label: "Nur dafür wischen, Vorschläge passend dazu" }, ...data.playlists.map((p) => option(p.id, `${p.name} (${p.songs.length})`)))] : []));
-  context.replaceChildren(h("label", {}, h("span", {}, "Ja kommt in"), choice));
+  const kind = h                   ("select", { onchange: () => { cat = kind.value; restart(); } }, ...Object.entries(CATS).map(([k, label]) => h("option", { value: k, selected: k === cat }, label)));
+  context.replaceChildren(h("label", { className: "nur-handy" }, h("span", {}, "Vorschläge"), kind), h("label", {}, h("span", {}, "Ja kommt in"), choice));
   cats.replaceChildren(...Object.entries(CATS).map(([k, label]) => h("button", { className: k === cat ? "an" : "", "aria-pressed": k === cat, onclick: () => { cat = k; restart(); } }, label)));
 }
 function aim(id               ) { if (target !== id) { target = id; if (id != null) cat = "foryou"; restart(); } }
@@ -726,7 +728,16 @@ const views                            = {
   gewischt: h("section", { className: "gewischt" }), gehoert: h("section", { className: "gehoert" }), playlists: h("section", { className: "playlists" }), einstellungen: h("section", { className: "sperren" }),
 };
 const NAV                       = { entdecken: "Entdecken", gewischt: "Gewischt", gehoert: "Statistik", playlists: "Playlists", einstellungen: "Einstellungen" };
+/** Nur unten am Handy sichtbar, dort steht das Menü in Daumennähe. */
+const ICONS                       = {
+  entdecken: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5A5.5 5.5 0 0 1 17.5 12"/>',
+  gewischt: '<path d="M4 6.5l1.8 1.8L9 5M4 13.5l1.8 1.8L9 12M12.5 7H20M12.5 14H20M12.5 20H20M5 20h2"/>',
+  gehoert: '<path d="M5 20v-7M12 20V4M19 20v-10"/>',
+  playlists: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M6 5.8h12M8 2.8h8"/>',
+  einstellungen: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.7"/><circle cx="9" cy="17" r="2.7"/>',
+};
 const nav = h("nav", { className: "haupt" }, ...(Object.keys(NAV)          ).map((k) => h("button", { "data-view": k, onclick: () => { open = null; go(k); } }, NAV[k])));
+nav.querySelectorAll("button").forEach((b) => b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[b.dataset.view        ]}</svg>`));
 body.append(nav, h("main", {}, ...Object.values(views)));
 function go(v      ) {
   if (v !== "entdecken") closePick();
