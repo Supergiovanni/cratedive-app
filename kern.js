@@ -92,14 +92,20 @@ export class Filter {
   }
 }
 
+/** Songs mit Vielleicht, die nach `gap` weiteren Swipes noch einmal drankommen. Nur einmal, und nicht, wenn sie schon in einer Playlist sind. */
+export function secondChances(s       , gap = 50)          {
+  const sorted = new Set(s.playlists.flatMap((p) => p.songs.map((x) => x.track.id)));
+  return s.votes.slice(0, Math.max(0, s.votes.length - gap)).filter((v) => v.rating === "bit" && !v.first && !sorted.has(v.track.id) && !isBlocked(s.blocked, v.track.artist, v.track.title)).map((v) => v.track);
+}
+
 /** Zufällige Reihenfolge, höheres Gewicht kommt eher zuerst. */
 export const shuffle =    (list     , weight                             ) =>
   list.map((x, i) => [Math.log(Math.random() || 1e-12) / Math.max(1e-9, weight(x, i)), x]         ).sort((a, b) => b[0] - a[0]).map((p) => p[1]);
 
 /** Jede Änderung ist ein kleiner Auftrag. Zweimal ausgeführt ändert er nichts mehr. */
                                    
-                                                                             
-                              
+                                                                                              
+                                               
                                                                
                                                          
                                               
@@ -112,15 +118,22 @@ export function apply(s       , op    )       {
   const swiped = (ids          ) => ids.flatMap((id) => s.votes.find((v) => v.track.id === id) ?? []).map((v) => ({ track: v.track, weight: weightOf(v.rating) }));
   switch (op.do) {
     case "vote": {
-      const track = { ...op.track, preview: "" }, p = list(op.list); // Hörproben-Links laufen ab
+      const place = op.again ? s.votes.findIndex((v) => v.track.id === op.track.id) : -1, old = s.votes[place];
+      const track = old?.track ?? { ...op.track, preview: "" }, p = list(op.list); // Hörproben-Links laufen ab
+      const first = old && (old.first ?? { place, at: old.at, cat: old.cat });
       if (p && (op.rating === "yes" || op.rating === "bit")) p.songs = [{ track, weight: weightOf(op.rating) }, ...p.songs.filter((x) => x.track.id !== track.id)];
-      s.votes = [...s.votes.filter((v) => v.track.id !== track.id), { track, rating: op.rating, at: op.at, ...(p && { list: p.id }), ...(op.cat && { cat: op.cat }) }];
+      s.votes = [...s.votes.filter((v) => v.track.id !== track.id), { track, rating: op.rating, at: op.at, ...(p && { list: p.id }), ...(op.cat && { cat: op.cat }), ...(first && { first }) }];
       break;
     }
     case "undo": {
       const v = s.votes.find((x) => x.track.id === op.id), p = list(v?.list);
+      if (!v || (op.again && !v.first)) break; // schon zurückgenommen
       if (p) p.songs = p.songs.filter((x) => x.track.id !== op.id);
       s.votes = s.votes.filter((x) => x !== v);
+      if (v.first) { // zweite Chance: Das erste Vielleicht kommt an seinen alten Platz zurück.
+        const { place, at, cat } = v.first; // nach Platz, denn umgezogene Swipes haben alle dieselbe Zeit
+        s.votes.splice(place, 0, { track: v.track, rating: "bit", ...(at && { at }), ...(cat && { cat }) });
+      }
       break;
     }
     case "create": if (!list(op.id)) s.playlists.push({ id: op.id, name: op.name, songs: swiped(op.songs) }); break;

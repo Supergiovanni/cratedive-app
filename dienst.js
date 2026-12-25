@@ -1,6 +1,6 @@
 // Verbindet Oberfläche, Kern, Deezer, Spotify und Speicher. Ersetzt den früheren Server.
 import * as deezer from "./deezer.js";
-import { basis, Filter, isBlocked, rank, shuffle, sources,         } from "./kern.js";
+import { basis, Filter, isBlocked, rank, secondChances, shuffle, sources,         } from "./kern.js";
 import { backup, change, current, flush, pull } from "./speicher.js";
 import * as spotify from "./spotify.js";
                                                 
@@ -10,11 +10,26 @@ const GENRES = deezer.GENRES.filter(([id]) => id !== 132);
 /** Ähnliche Künstler ändern sich kaum, daher auf dem Gerät gemerkt. */
 const RELATED = "cratedive-aehnlich", related = new Map                  (JSON.parse(localStorage.getItem(RELATED) ?? "[]"));
 
+/** Höchstens jeder zehnte Song ist eine zweite Chance. */
+async function secondChance(exclude         )                   {
+  const s = current();
+  if (exclude.some((t) => t.again) || s.votes.slice(-9).some((v) => v.first)) return [];
+  for (const old of shuffle(secondChances(s), () => 1).slice(0, 3)) {
+    const t = await deezer.single(old.id).catch(() => undefined);
+    if (t?.preview) return [{ ...t, genre: old.genre, reason: "Zweite Chance", again: true }];
+  }
+  return [];
+}
+/** Neue Songs, in „Passt zu dir“ ab und zu mit einem Vielleicht von früher vorneweg. */
 async function next(cat        , target               , exclude         )                   {
+  const [old, fresh] = await Promise.all([cat === "foryou" && target == null ? secondChance(exclude) : [], discover(cat, target, exclude)]);
+  return [...old, ...fresh];
+}
+async function discover(cat        , target               , exclude         )                   {
   const s = current(), [songs, votes] = basis(s, target);
   if (target != null && !songs.length) throw new Error("Diese Playlist ist leer, daraus lässt sich nichts ableiten");
   const src = sources(songs, votes), used = new Set([...s.votes.slice(-8).map((v) => v.track.artist_id), ...exclude.map((t) => t.artist_id)]);
-  // Lieblingskünstler aus Spotify zählen wie ein „Bisschen“, wenn sie hier noch neu sind.
+  // Lieblingskünstler aus Spotify zählen wie ein „Vielleicht“, wenn sie hier noch neu sind.
   if (target == null) for (const artist of spotify.shared.top) if (!src.some((x) => x.artist.id === artist.id)) src.push({ artist, weight: 0.5, seed: true });
   const filter = new Filter([...s.playlists.flatMap((p) => p.songs.map((x) => x.track)), ...s.votes.map((v) => v.track), ...exclude], spotify.shared.known, s.blocked);
   const out          = [];
@@ -57,12 +72,17 @@ const ROUTES                                      = {
   state: () => structuredClone(current()),
   pull: async () => { await pull(); return structuredClone(current()); },
   next: (b) => next(b.cat, b.list, b.exclude),
-  vote: (b) => { heard.set(b.track.id, b.track.preview); return run({ do: "vote", at: Date.now(), track: b.track, rating: b.rating, ...(b.list != null && { list: b.list }), ...(b.cat && { cat: b.cat }) }); },
+  vote: (b) => {
+    const { again, ...track } = b.track;
+    heard.set(track.id, track.preview);
+    // Ohne Wertung heißt bei einer zweiten Chance: Es bleibt beim Vielleicht.
+    return run({ do: "vote", at: Date.now(), track, rating: again && b.rating === "skip" ? "bit" : b.rating, ...(again && { again }), ...(b.list != null && { list: b.list }), ...(b.cat && { cat: b.cat }) });
+  },
   undo: async () => {
     const v = current().votes.at(-1);
     if (!v) return null;
     const preview = heard.get(v.track.id) ?? (await deezer.single(v.track.id)).preview;
-    return { track: { ...v.track, preview }, list: v.list ?? null, cat: v.cat ?? null, state: run({ do: "undo", at: Date.now(), id: v.track.id }) };
+    return { track: { ...v.track, preview, ...(v.first && { again: true }) }, list: v.list ?? null, cat: v.cat ?? null, state: run({ do: "undo", at: Date.now(), id: v.track.id, ...(v.first && { again: true }) }) };
   },
   playlist: (b) => {
     const name = text(b.name), at = Date.now(), songs           = b.songs ?? [];

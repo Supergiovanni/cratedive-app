@@ -10,7 +10,7 @@ button,input{font:inherit;color:inherit;background:none;border:0}button{cursor:p
 :focus-visible{outline:3px solid var(--ak);outline-offset:3px;border-radius:6px}
 body{--zeit:0;--bass:0;--fl:color-mix(in oklab,var(--schatten) 30%,transparent);--li:color-mix(in srgb,var(--tx) 18%,transparent);display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--grund);color:var(--tx);font:500 16px/1.4 "Schibsted Grotesk",system-ui,sans-serif;transition:--grund .9s,--geraet .9s,--schatten .9s,--tx .5s,--ak .9s,--akt .5s}
 main{min-width:0;min-height:0;position:relative}section{height:100%;min-height:0}
-h1,h2,.nein,.ja,.bisschen,.kachel b{font-family:"Dela Gothic One","Schibsted Grotesk",sans-serif;font-weight:400}
+h1,h2,.nein,.ja,.vielleicht,.kachel b{font-family:"Dela Gothic One","Schibsted Grotesk",sans-serif;font-weight:400}
 
 .haupt{display:flex;gap:26px;padding:20px 32px 12px;font-size:17px;font-weight:600;white-space:nowrap}
 .haupt button{padding:6px 0;opacity:.72;transition:opacity .15s}.haupt button:hover,.haupt [aria-current=page]{opacity:1}
@@ -34,7 +34,7 @@ h1,h2,.nein,.ja,.bisschen,.kachel b{font-family:"Dela Gothic One","Schibsted Gro
 .platte{position:absolute;inset:0;border-radius:50%;background:#131216;animation:rund 1.8s linear infinite paused}.spielt .platte{animation-play-state:running}.platte canvas{width:100%;height:100%;display:block;animation:rein .5s cubic-bezier(.2,.8,.3,1)}
 @keyframes rund{to{rotate:360deg}}@keyframes rein{from{opacity:0;scale:1.15}}
 .karte:after{content:"";position:absolute;inset:.5%;border-radius:50%;background:conic-gradient(from 28deg,#fff0,#fff1 4%,#fff7 8%,#fff1 12%,#fff0 17% 34%,#fff2 40%,#fff0 46% 50%,#fff1 54%,#fff6 58%,#fff1 62%,#fff0 67% 84%,#fff1 90%,#fff0);-webkit-mask:radial-gradient(circle,transparent 29.5%,#000 30%);mask:radial-gradient(circle,transparent 29.5%,#000 30%);opacity:.55}
-.karte[data-weg]{z-index:60;opacity:0;transition:transform .42s cubic-bezier(.5,0,.8,.5),opacity .12s .3s}.karte[data-weg=ja]{transform:translateX(70vw) rotate(60deg)}.karte[data-weg=nein]{transform:translateX(-70vw) rotate(-60deg)}.karte[data-weg=bisschen]{transform:translateY(-100vh)}.karte[data-weg=ohne]{transform:translateY(100vh)}.karte[data-weg=kiste]{transform:translate(var(--zx),var(--zy)) rotate(120deg) scale(var(--zs));transition:transform .36s cubic-bezier(.4,0,.6,1),opacity .1s .3s}.karte[data-wartet]{z-index:60;transform:translateX(calc(var(--d)*.72)) rotate(50deg)}
+.karte[data-weg]{z-index:60;opacity:0;transition:transform .42s cubic-bezier(.5,0,.8,.5),opacity .12s .3s}.karte[data-weg=ja]{transform:translateX(70vw) rotate(60deg)}.karte[data-weg=nein]{transform:translateX(-70vw) rotate(-60deg)}.karte[data-weg=vielleicht]{transform:translateY(-100vh)}.karte[data-weg=ohne]{transform:translateY(100vh)}.karte[data-weg=kiste]{transform:translate(var(--zx),var(--zy)) rotate(120deg) scale(var(--zs));transition:transform .36s cubic-bezier(.4,0,.6,1),opacity .1s .3s}.karte[data-wartet]{z-index:60;transform:translateX(calc(var(--d)*.72)) rotate(50deg)}
 .lager{position:absolute;width:21%;left:104.5%;top:-1%;z-index:39;filter:drop-shadow(0 4px 5px color-mix(in srgb,var(--schatten) 60%,transparent))}.l1{fill:#17161a}.l2{fill:#cfcdd4}.l3{fill:none;stroke:#fff;stroke-width:3}
 .arm{position:absolute;left:115%;top:9.5%;width:20.4cqw;height:85cqw;margin-left:-10.2cqw;transform-origin:50% 0;rotate:2deg;transition:rotate .9s cubic-bezier(.4,0,.2,1);z-index:40;pointer-events:none}.arm svg{width:100%;height:100%;overflow:visible;display:block}.nadel{fill:var(--ak)}.armschatten{fill:var(--schatten);opacity:.35}
 .spielt .arm{rotate:22.6deg;transform:rotate(calc(var(--zeit)*18.2deg))}.zieht .arm{rotate:2deg!important;transform:none!important;transition-duration:.25s}.strich{display:none}
@@ -44,11 +44,11 @@ h1,h2,.nein,.ja,.bisschen,.kachel b{font-family:"Dela Gothic One","Schibsted Gro
 .fader::-webkit-slider-runnable-track{width:5px;height:100%;margin:0 auto;border-radius:9px;background:color-mix(in srgb,var(--schatten) 65%,transparent);box-shadow:0 1px #ffffff40}.fader::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:16px;margin-inline-start:0;margin-left:-10.5px;border-radius:4px;background:linear-gradient(#0000 44%,#17161a 44% 56%,#0000 56%),linear-gradient(#fff,#c9c7ce);box-shadow:0 3px 6px color-mix(in srgb,var(--schatten) 80%,transparent)}
 .fader::-moz-range-track{width:5px;border-radius:9px;background:color-mix(in srgb,var(--schatten) 65%,transparent)}.fader::-moz-range-thumb{width:26px;height:16px;border:0;border-radius:4px;background:#e8e6ec}
 .text{grid-area:t;text-align:center;min-width:0;padding-top:20px;min-height:112px}.text h1{font-size:clamp(28px,min(3.7vw,6.4dvh),54px);line-height:1.08;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.artist{font-size:20px;font-weight:600;margin-top:6px}.grund{opacity:.82;font-size:15px}
-.nein{grid-area:n;justify-self:end}.ja{grid-area:j;justify-self:start}.bisschen{grid-area:b}
-.nein,.ja,.bisschen{position:relative;z-index:5;padding:10px 26px;border-radius:99px!important;font-size:clamp(20px,1.9vw,26px);border:2.5px solid currentColor;transition:scale .18s cubic-bezier(.3,1.6,.5,1),background-color .18s,color .18s}
-.bisschen{font-size:17px;padding:5px 18px;margin:2px 0 8px;border-width:2px}.ja{background:var(--ak);border-color:var(--ak);color:var(--akt)}
-.nein:hover,.bisschen:hover,.buehne[data-zug=nein] .nein,.buehne[data-zug=bisschen] .bisschen,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=bisschen] .bisschen{background:var(--tx);border-color:var(--tx);color:var(--grund)}
-.buehne[data-zug=ja] .ja,.buehne[data-zug=nein] .nein,.buehne[data-zug=bisschen] .bisschen,.buehne[data-treffer=ja] .ja,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=bisschen] .bisschen{scale:1.25}
+.nein{grid-area:n;justify-self:end}.ja{grid-area:j;justify-self:start}.vielleicht{grid-area:b}
+.nein,.ja,.vielleicht{position:relative;z-index:5;padding:10px 26px;border-radius:99px!important;font-size:clamp(20px,1.9vw,26px);border:2.5px solid currentColor;transition:scale .18s cubic-bezier(.3,1.6,.5,1),background-color .18s,color .18s}
+.vielleicht{font-size:17px;padding:5px 18px;margin:2px 0 8px;border-width:2px}.ja{background:var(--ak);border-color:var(--ak);color:var(--akt)}
+.nein:hover,.vielleicht:hover,.buehne[data-zug=nein] .nein,.buehne[data-zug=vielleicht] .vielleicht,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=vielleicht] .vielleicht{background:var(--tx);border-color:var(--tx);color:var(--grund)}
+.buehne[data-zug=ja] .ja,.buehne[data-zug=nein] .nein,.buehne[data-zug=vielleicht] .vielleicht,.buehne[data-treffer=ja] .ja,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=vielleicht] .vielleicht{scale:1.25}
 .buehne kbd{font:600 13px "Schibsted Grotesk",sans-serif;opacity:.65;margin-left:10px}
 .werkzeug{grid-area:w;display:flex;gap:26px;font-size:15px;padding-top:4px}.werkzeug button{padding:7px 0;opacity:.82}.werkzeug button:hover{opacity:1;text-decoration:underline;text-underline-offset:4px}
 .nochmal{text-decoration:underline;margin-top:8px;padding:6px 0}
@@ -95,13 +95,13 @@ input[type=text]{background:var(--fl);border:2px solid var(--li);border-radius:1
 @media(max-width:900px) and (orientation:landscape){.cover{display:none}}
 @media(max-width:760px),(orientation:portrait){.haupt{justify-content:space-between;gap:0;padding:14px 18px 8px;font-size:16px}
 .entdecken{grid-template-rows:auto minmax(0,1fr)}.entdecken header{position:static;flex-direction:column;align-items:stretch;gap:8px;padding:4px 18px 4px}.kategorien button{padding:6px 12px;font-size:14.5px;flex:none}
-.tisch{--d:min(82cqh,63cqw)}.buehne{grid-template:"b b" auto "s s" minmax(0,1fr) "t t" auto "n j" auto "w w" auto/minmax(0,1fr) minmax(0,1fr);padding:6px 18px 14px;column-gap:12px}.cover{display:none}.bisschen{margin:4px 0}.text{padding-top:6px;min-height:0}.text h1{font-size:clamp(25px,7.2vw,44px)}.artist{font-size:18px;margin-top:3px}
+.tisch{--d:min(82cqh,63cqw)}.buehne{grid-template:"b b" auto "s s" minmax(0,1fr) "t t" auto "n j" auto "w w" auto/minmax(0,1fr) minmax(0,1fr);padding:6px 18px 14px;column-gap:12px}.cover{display:none}.vielleicht{margin:4px 0}.text{padding-top:6px;min-height:0}.text h1{font-size:clamp(25px,7.2vw,44px)}.artist{font-size:18px;margin-top:3px}
 .nein,.ja{justify-self:stretch;font-size:21px;padding:13px;margin-top:14px}.buehne kbd{display:none}.werkzeug{padding-top:6px}
 section:not(.entdecken){padding:14px 18px 0}section:not(.entdecken) header{padding-bottom:16px}.liste{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:20px 14px}.auswahl{padding:14px;margin-bottom:12px}}
 @media(min-width:600px) and (orientation:portrait){.nein,.ja{justify-self:center;padding:13px 60px}}
 /* Handy quer: Gerät links, alles andere rechts daneben */
 @media(max-height:560px) and (orientation:landscape){.haupt{padding:10px 24px 6px;justify-content:flex-start;gap:24px}.entdecken{grid-template-rows:auto minmax(0,1fr)}.entdecken header{position:static;flex-direction:row;justify-content:space-between;padding:0 24px 4px}.kategorien button{padding:4px 12px;font-size:14px;flex:none}
-.buehne{grid-template:"s b b" auto "s t t" minmax(0,1fr) "s n j" auto "s w w" auto/minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);padding:4px 24px 10px;column-gap:14px}.tisch{--d:min(84cqh,63cqw)}.cover{display:none}.text{padding:0;min-height:0}.text h1{font-size:clamp(20px,3.2vw,30px)}.artist{font-size:16px;margin-top:2px}.grund{font-size:13.5px}.nein,.ja{justify-self:stretch;font-size:18px;padding:9px;margin:4px 0 0}.bisschen{margin:0;font-size:15px}.buehne kbd{display:none}.werkzeug{padding-top:0;gap:18px;font-size:14px}}
+.buehne{grid-template:"s b b" auto "s t t" minmax(0,1fr) "s n j" auto "s w w" auto/minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);padding:4px 24px 10px;column-gap:14px}.tisch{--d:min(84cqh,63cqw)}.cover{display:none}.text{padding:0;min-height:0}.text h1{font-size:clamp(20px,3.2vw,30px)}.artist{font-size:16px;margin-top:2px}.grund{font-size:13.5px}.nein,.ja{justify-self:stretch;font-size:18px;padding:9px;margin:4px 0 0}.vielleicht{margin:0;font-size:15px}.buehne kbd{display:none}.werkzeug{padding-top:0;gap:18px;font-size:14px}}
 
 /* ---------- Spotify ---------- */
 .schritte{padding:0 0 18px 24px;display:grid;gap:10px;max-width:70ch}.schritte li::marker{font-weight:700}.schritte a,.schritte button,.still{color:inherit;text-decoration:underline;text-underline-offset:4px}.schritte a{font-weight:700}.schritte code{font:600 15px ui-monospace,Consolas,monospace;background:var(--fl);padding:4px 9px;border-radius:8px;overflow-wrap:anywhere;user-select:all}.schritte button{padding:4px 6px}
@@ -166,8 +166,8 @@ body{grid-template-rows:minmax(0,1fr) auto;padding-top:env(safe-area-inset-top)}
 .kontext{gap:10px}.kontext label{flex:1;min-width:0;display:grid;gap:3px}.nur-handy{display:grid!important}.kontext span{font-size:13px;padding-left:13px}.kontext select{width:100%;max-width:none;min-height:42px;font-size:16px;text-overflow:ellipsis}
 .buehne{grid-template:"s s s" minmax(0,1fr) "t t t" auto "n b j" auto "w w w" auto/minmax(0,1fr) auto minmax(0,1fr);padding:4px 16px 6px;column-gap:8px}
 .text{display:grid;align-content:center;min-height:112px;padding:4px 0 0}.text h1{font-size:clamp(23px,6.9vw,44px)}.grund{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nein,.ja,.bisschen{height:56px;margin:8px 0 0;padding:0 8px;font-size:20px;border-width:2.5px}.bisschen{padding:0 15px;font-size:15.5px}
-.buehne[data-zug=ja] .ja,.buehne[data-zug=nein] .nein,.buehne[data-zug=bisschen] .bisschen,.buehne[data-treffer=ja] .ja,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=bisschen] .bisschen{scale:1.1}
+.nein,.ja,.vielleicht{height:56px;margin:8px 0 0;padding:0 8px;font-size:20px;border-width:2.5px}.vielleicht{padding:0 15px;font-size:15.5px}
+.buehne[data-zug=ja] .ja,.buehne[data-zug=nein] .nein,.buehne[data-zug=vielleicht] .vielleicht,.buehne[data-treffer=ja] .ja,.buehne[data-treffer=nein] .nein,.buehne[data-treffer=vielleicht] .vielleicht{scale:1.1}
 .werkzeug{width:100%;justify-content:space-between;padding:2px 6px 0}.werkzeug button{min-height:42px}
 section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{gap:8px 16px}
 .zahlen{display:grid!important;grid-template-columns:1fr 1fr}
@@ -177,3 +177,4 @@ section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{
 /* Ohne Lautstärkeregler wird das Gerät schmaler und die Platte größer. */
 @media(pointer:coarse) and (orientation:portrait){.tisch{--d:min(84cqh,72.5cqw);width:calc(var(--d)*1.37)}.deck{left:calc(var(--d)*.075)}}
 .text h1{padding-bottom:.14em;margin-bottom:-.08em}
+.zweite{justify-self:center;display:inline-block;margin-top:5px;padding:3px 13px;border-radius:99px;background:var(--ak);color:var(--akt);font-weight:700;opacity:1}
