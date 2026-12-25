@@ -215,7 +215,7 @@ const LEVELS                                  = {
   sparen: ["Sparsam", "Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben."],
   extrem: ["Extrem sparen", "Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text."],
 };
-const prefs = { ask: true, level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
+const prefs = { ask: true, intro: false, level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
 if (matchMedia("(pointer: coarse)").matches) prefs.volume = 1; // Handys haben eigene Lautstärketasten
 const keep = () => localStorage.setItem("einstellungen", JSON.stringify(prefs));
 let battery      = null, low = false;
@@ -415,7 +415,7 @@ const pauseButton = h("button", { className: "pause", onclick: toggle, "aria-lab
 const volume = h("input", { type: "range", className: "fader", min: 0, max: 1, step: 0.01, value: prefs.volume, "aria-label": "Lautstärke", title: "Lautstärke", oninput: (e     ) => setVolume(Number(e.target.value)), onchange: keep });
 const stage = h("div", { className: "buehne" }, act("bit", "Vielleicht", "W"), h("div", { className: "stand" }, h("div", { className: "tisch" }, sleeve, h("div", { className: "geraet" }, deck, pauseButton, volume))),
   act("no", "Nein", "A"), text, act("yes", "Ja", "D"),
-  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, "Zurück", h("kbd", {}, "Z")), h("button", { className: "ohne-wertung", onclick: () => decide("skip") }, "Ohne Wertung weiter", h("kbd", {}, "S"))));
+  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, "Zurück", h("kbd", {}, "Z")), h("button", { onclick: openInSpotify }, "In Spotify", h("kbd", {}, "O")), h("button", { className: "ohne-wertung", onclick: () => decide("skip") }, "Ohne Wertung", h("kbd", {}, "S"))));
 
 function drawContext() {
   const now = target ?? (prefs.ask ? "frage" : "frei"), option = (value                 , label        ) => h("option", { value, selected: value === now }, label);
@@ -744,7 +744,7 @@ function accountSettings()                {
   }));
   const out = twice("Auf diesem Gerät abmelden", openOps() ? "Es ist noch nicht alles gespeichert. Trotzdem abmelden?" : "Wirklich abmelden? Nochmal drücken.", async () => { signOut(); location.reload(); });
   return [h("header", {}, h("h2", {}, "Swipes"), h("p", {}, "Playlists und Hörverlauf bleiben beim Zurücksetzen erhalten. Vorher wird gesichert.")), h("div", { className: "reihe" }, reset),
-    h("header", {}, h("h2", {}, "Gerät"), h("p", {}, `Deine Daten liegen in ${repoName()}. Beim Abmelden werden Schlüssel und Kopien hier gelöscht.`)), h("div", { className: "reihe" }, out)];
+    h("header", {}, h("h2", {}, "Gerät"), h("p", {}, `Deine Daten liegen in ${repoName()}. Beim Abmelden werden Schlüssel und Kopien hier gelöscht.`)), h("div", { className: "reihe" }, out, h("button", { className: "still", onclick: () => { go("entdecken"); intro(); } }, "Einführung zeigen"))];
 }
 /** Leere Vorlage für den privaten Speicher, zum Beispiel "Supergiovanni/cratedive-vorlage". Bleibt leer, bis es sie öffentlich gibt. */
 const TEMPLATE = "";
@@ -800,6 +800,32 @@ function go(v      ) {
   draw[v]();
 }
 
+/** Öffnet den laufenden Song in Spotify und hält die Hörprobe an. */
+let opening = false;
+async function openInSpotify() {
+  const t = queue[0];
+  if (!t || opening) return;
+  opening = true;
+  if (!audio.paused) toggle();
+  try {
+    const page = window.open((await api                 ("spotify/link", { track: t })).url, "_blank");
+    if (page) page.opener = null; else tell("Der Browser hat das neue Fenster blockiert.");
+  } catch (e) { complain(e); }
+  opening = false;
+}
+
+/* ---------- Einführung ---------- */
+function intro() {
+  const way = (area        , name        , key        , text        ) => h("li", { className: area }, h("b", {}, name, h("kbd", {}, key)), h("span", {}, text));
+  const box = h                   ("dialog", { className: "einfuehrung", "aria-label": "Einführung", onclose: () => { box.remove(); prefs.intro = true; keep(); } },
+    h("h2", {}, "Wisch die Platte"),
+    h("ul", {}, way("hoch", "Vielleicht", "W", "kommt später nochmal"), way("links", "Nein", "A", "weniger davon"), h("li", { className: "scheibe", "aria-hidden": "true" }), way("rechts", "Ja", "D", "ab in eine Playlist"), way("runter", "Ohne Wertung", "S", "zählt nicht")),
+    h("p", {}, "Tipp auf die Platte, um die Musik anzuhalten."),
+    h("button", { className: "haupttat", onclick: () => box.close() }, "Los geht’s"));
+  body.append(box);
+  box.showModal();
+}
+
 /* ---------- Wischen und Tasten ---------- */
 // Es zählt immer die stärkere Richtung. Nach unten passiert nichts.
 let from                          = null;
@@ -820,14 +846,14 @@ const drop = (e              , ok         ) => {
   const q = pull(e);
   from = null;
   stage.classList.remove("zieht");
-  if (ok && q.p >= 1) decide(q.r); else if (ok && q.far < 6) toggle();
+  if (ok && q.p >= 1) decide(q.r); else if (ok && q.far < (e.pointerType === "mouse" ? 6 : 16)) toggle(); // Finger wackeln
   setPull();
 };
 deck.addEventListener("pointerup", (e) => drop(e, true));
 deck.addEventListener("pointercancel", (e) => drop(e, false));
 const KEYS                         = { ArrowRight: "yes", KeyD: "yes", ArrowLeft: "no", KeyA: "no", ArrowUp: "bit", KeyW: "bit", ArrowDown: "skip", KeyS: "skip" };
 addEventListener("keydown", (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || view !== "entdecken") return;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || view !== "entdecken" || document.querySelector("dialog[open]")) return;
   const range = (e.target               ).matches("input");
   if ((e.target               ).matches("select")) return;
   if (pick) {
@@ -843,6 +869,7 @@ addEventListener("keydown", (e) => {
   if (KEYS[e.code] && !(range && e.code.startsWith("Arrow"))) { e.preventDefault(); decide(KEYS[e.code]); }
   else if (e.code === "Space") { e.preventDefault(); toggle(); }
   else if (e.key.toLowerCase() === "z") void undo();
+  else if (e.key.toLowerCase() === "o") void openInSpotify();
 });
 
 setPull();
@@ -857,6 +884,7 @@ async function boot() {
   const back = await spotifyLogin.comeBack();
   spotify = await api         ("spotify");
   restart();
+  if (!back && !data.votes.length && !prefs.intro) intro();
   if (!back) return;
   go("einstellungen");
   document.querySelector(back === "zeitplan" ? ".zeitplan" : ".schritte, .reihe")?.scrollIntoView({ block: "center" });

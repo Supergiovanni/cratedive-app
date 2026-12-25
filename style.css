@@ -183,3 +183,15 @@ section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{
 .zeitplan header{padding-top:46px}.werte{display:grid;gap:12px;margin:10px 0 4px}.sperren .werte code{display:table}.sperren .werte button{padding:8px 0;margin-right:16px}
 .willkommen details{background:var(--fl);border-radius:16px;padding:0 18px}.willkommen summary{cursor:pointer;font-weight:700;padding:14px 0}.willkommen details .schritte{padding:0 0 12px 20px;list-style:decimal}.willkommen details p{opacity:.85;font-size:15px;padding-bottom:16px}
 @media(pointer:fine){.sperren,.raenge,.blatt{scrollbar-width:thin;scrollbar-color:var(--li) transparent}}
+
+/* ---------- Einführung ---------- */
+.einfuehrung{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;border:1px solid var(--li);border-radius:26px;padding:28px 24px;background:var(--geraet);color:var(--tx);text-align:center}.einfuehrung::backdrop{background:#000a}
+.einfuehrung h2{font-size:clamp(26px,5vw,38px)}.einfuehrung p{opacity:.85;margin:4px 0 20px}
+.einfuehrung ul{display:grid;grid-template:". h ." auto "l s r" auto ". u ." auto/1fr auto 1fr;gap:16px 12px;align-items:center;margin:24px 0}
+.einfuehrung li{display:grid;gap:2px;justify-items:center}.einfuehrung li b{font:400 20px/1.1 "Dela Gothic One","Schibsted Grotesk",sans-serif}.einfuehrung li span{font-size:14.5px;line-height:1.25;opacity:.85}.einfuehrung kbd{font:600 13px "Schibsted Grotesk",sans-serif;opacity:.65;margin-left:8px}
+.hoch{grid-area:h}.links{grid-area:l}.rechts{grid-area:r}.runter{grid-area:u}
+.scheibe{grid-area:s;width:112px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#131216 5%,var(--ak) 6% 34%,#131216 35%);box-shadow:0 10px 20px -6px var(--schatten);animation:zeigen 8s infinite}
+@keyframes zeigen{0%,3%,22%,28%,47%,53%,72%,78%,97%,100%{translate:0}9%,16%{translate:20px}34%,41%{translate:-20px}59%,66%{translate:0 -14px}84%,91%{translate:0 14px}}
+@media(pointer:coarse){.einfuehrung kbd{display:none}}@media(max-width:480px){.einfuehrung{padding:24px 14px}.einfuehrung li b{font-size:17px}.einfuehrung li span{font-size:13.5px}.scheibe{width:96px}}
+@media(prefers-reduced-motion:reduce){.scheibe{animation:none}}[data-leistung=sparen] .scheibe,[data-leistung=extrem] .scheibe{animation:none}
+@media(max-width:760px),(orientation:portrait){.werkzeug button{white-space:nowrap}}

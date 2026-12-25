@@ -98,6 +98,7 @@ const ROUTES                                      = {
   "spotify/stats": () => spotify.stats(),
   "spotify/start": async (b) => ({ url: await spotify.login(b.client_id, b.timer) }),
   "spotify/timer": async (b) => ({ token: await spotify.timerToken(b.secret) }),
+  "spotify/link": async (b) => ({ url: await spotify.songLink(b.track) }),
   "spotify/sync": async () => { await spotify.sync(); return spotify.view(); },
   "spotify/disconnect": () => { spotify.disconnect(); return spotify.view(); },
   "spotify/export": async (b) => {

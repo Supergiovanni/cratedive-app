@@ -180,6 +180,13 @@ async function find(t       )                              {
   const want = songKey(t.artist, t.title), found = (await search(`${t.artist} ${t.title}`)).filter((x     ) => keys(x).includes(want));
   return (found.find((x     ) => x.name.toLowerCase() === t.title.toLowerCase()) ?? found[0])?.uri;
 }
+/** Adresse des Songs bei Spotify. Ohne Verbindung, ohne Treffer oder nach 3 Sekunden wird es die Suche. */
+export async function songLink(t       )                  {
+  const late = new Promise           ((r) => setTimeout(r, 3000)); // danach blockiert der Browser neue Fenster
+  const uri = shared.uris[t.id] ?? (mine() ? await Promise.race([find(t).catch(() => undefined), late]) : undefined);
+  const id = /^spotify:track:(\w+)$/.exec(uri ?? "")?.[1];
+  return id ? "https://open.spotify.com/track/" + id : "https://open.spotify.com/search/" + encodeURIComponent(`${t.artist} ${t.title}`);
+}
 /** Legt die Playlist bei Spotify an oder ergänzt sie. Entfernt dort nie etwas. */
 export async function exportList(id        , name        , songs         ) {
   const uris = new Set        (), missing           = [], fresh                         = {};
