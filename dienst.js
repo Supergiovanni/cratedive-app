@@ -3,7 +3,7 @@ import * as deezer from "./deezer.js";
 import { basis, Filter, isBlocked, rank, secondChances, shuffle, sources,         } from "./kern.js";
 import { backup, change, current, flush, pull } from "./speicher.js";
 import * as spotify from "./spotify.js";
-                                                
+                                                      
 
 /** Pop fehlt hier, das ist ja keine andere Ecke. */
 const GENRES = deezer.GENRES.filter(([id]) => id !== 132);
@@ -21,9 +21,63 @@ async function secondChance(exclude         )                   {
   return [];
 }
 /** Neue Songs, in „Passt zu dir“ ab und zu mit einem Vielleicht von früher vorneweg. */
-async function next(cat        , target               , exclude         )                   {
+async function next(cat        , target               , exclude         , wish      )                   {
+  if (cat === "wish") return chosen(wish, exclude);
   const [old, fresh] = await Promise.all([cat === "foryou" && target == null ? secondChance(exclude) : [], discover(cat, target, exclude)]);
   return [...old, ...fresh];
+}
+/** Ähnliche Künstler nachladen und merken. */
+async function learn(list          )                   {
+  let failed          = null;
+  await Promise.all(list.map(async (a) => { try { related.set(a.id, await deezer.related(a.id)); } catch (e) { failed = e; } }));
+  if (list.length) try { localStorage.setItem(RELATED, JSON.stringify([...related])); } catch { /* voll: dann eben neu laden */ }
+  return failed;
+}
+let learning = false;
+/** Den Rest in Ruhe hinterher, damit er die nächsten Songs nicht aufhält. */
+async function learnLater(list          ) {
+  if (learning) return;
+  learning = true;
+  for (let i = 0; i < list.length;) { await new Promise((r) => setTimeout(r, 1000)); if (deezer.calm()) { await learn(list.slice(i, i + 4)); i += 4; } }
+  learning = false;
+}
+/** Beliebteste Songs je Künstler, damit nicht jeder Swipe neu fragt */
+const shelf = new Map                                                        ();
+async function topOf(a        , limit = 15)                   {
+  const old = shelf.get(a.id);
+  if (old && old.limit >= limit && Date.now() - old.at < 6e5) return old.tracks; // Hörproben-Links laufen ab
+  const tracks = await deezer.top(a.id, limit);
+  shelf.set(a.id, { at: Date.now(), limit, tracks });
+  return tracks;
+}
+/** Songs der gewählten Künstler und Genres, bunt gemischt. */
+async function chosen(wish      , exclude         )                   {
+  const s = current(), filter = new Filter([...s.playlists.flatMap((p) => p.songs.map((x) => x.track)), ...s.votes.map((v) => v.track), ...exclude], spotify.shared.known, s.blocked);
+  const pickFrom = (tracks         , reason        , n        ) => {
+    const out          = [];
+    for (const t of shuffle(tracks, (_, i) => 1 / (i + 8))) if (out.length < n && filter.allows(t)) { filter.add(t); out.push({ ...t, reason }); }
+    return out;
+  };
+  let failed          = null;
+  const quiet = (job                  ) => job.catch((e) => { failed = e; return []           ; });
+  const each = Math.max(2, Math.ceil(6 / Math.max(1, wish.genres.length + wish.artists.length)));
+  const parts = await Promise.all([
+    ...shuffle(wish.artists, () => 1).slice(0, 6).map(async (a) => {
+      const own = pickFrom(await quiet(topOf(a, 100)), `Weil du ${a.name} gewählt hast`, each);
+      if (own.length) return own;
+      if (!related.has(a.id)) failed = (await learn([a])) ?? failed; // alles gehört: weiter mit ähnlichen
+      const like = shuffle((related.get(a.id) ?? []).slice(0, 12), () => 1).slice(0, 3);
+      return (await Promise.all(like.map(async (x) => pickFrom(await quiet(topOf(x)), `Ähnlich wie ${a.name}`, 1)))).flat();
+    }),
+    ...shuffle(wish.genres, () => 1).slice(0, 6).map(async (id) => {
+      const name = deezer.GENRES.find(([k]) => k === id)?.[1] ?? "", [hits, mix] = await Promise.all([quiet(deezer.chart(id)), quiet(deezer.radio(id))]);
+      const half = Math.ceil(each / 2);
+      return [...pickFrom(hits, `${name}, gerade in den Charts`, half), ...pickFrom(mix, `${name}, aus dem Radio`, each - half + 1)];
+    }),
+  ]);
+  const out = shuffle(parts.flat(), () => 1);
+  if (!out.length && failed) throw failed;
+  return out;
 }
 async function discover(cat        , target               , exclude         )                   {
   const s = current(), [songs, votes] = basis(s, target);
@@ -45,19 +99,23 @@ async function discover(cat        , target               , exclude         )   
     return out;
   }
   let failed          = null;
-  const missing = src.filter((x) => !related.has(x.artist.id));
-  await Promise.all(missing.map(async (x) => { try { related.set(x.artist.id, await deezer.related(x.artist.id)); } catch (e) { failed = e; } }));
-  if (missing.length) try { localStorage.setItem(RELATED, JSON.stringify([...related])); } catch { /* voll: dann eben neu laden */ }
+  // Erst die wichtigsten Künstler, der Rest kommt im Hintergrund.
+  const order = [...src].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)).map((x) => x.artist), missing = order.filter((a) => !related.has(a.id)), first = Math.max(0, 12 - (order.length - missing.length));
+  failed = await learn(missing.slice(0, first));
+  if (missing.length > first) void learnLater(missing.slice(first));
   const list = rank(src, related).filter((c) => !used.has(c.artist.id) && !isBlocked(s.blocked, c.artist.name, "") && (cat !== "hidden" || (c.artist.nb_fan >= 2000 && c.artist.nb_fan < 250_000))).slice(0, 60);
   const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-  for (const c of shuffle(list, (x) => x.score ** 2).slice(0, 25)) {
-    let tracks         ;
-    try { tracks = await (cat === "new" ? deezer.newest(c.artist.id, since) : deezer.top(c.artist.id)); } catch (e) { failed = e; continue; }
-    // Weiter oben = beliebter, also eher ein Banger.
-    const t = shuffle(tracks, (_, i) => 1 / (i + 2)).find((x) => filter.allows(x));
-    if (!t) continue;
-    filter.add(t);
-    if (out.push({ ...t, reason: `Weil du ${c.because.join(" und ")} magst` }) >= 4) break;
+  const tries = shuffle(list, (x) => x.score ** 2).slice(0, 25);
+  // Immer sechs Künstler gleichzeitig fragen statt einen nach dem anderen.
+  for (let i = 0; i < tries.length && out.length < 4; i += 6) {
+    const found = await Promise.all(tries.slice(i, i + 6).map(async (c) => { try { return { c, tracks: await (cat === "new" ? deezer.newest(c.artist.id, since) : topOf(c.artist)) }; } catch (e) { failed = e; return { c, tracks: [] }; } }));
+    for (const { c, tracks } of found) {
+      // Weiter oben = beliebter, also eher ein Banger.
+      const t = shuffle(tracks, (_, i) => 1 / (i + 2)).find((x) => filter.allows(x));
+      if (!t) continue;
+      filter.add(t);
+      out.push({ ...t, reason: `Weil du ${c.because.join(" und ")} magst` });
+    }
   }
   if (!out.length && failed) throw failed;
   return out;
@@ -71,7 +129,13 @@ const text = (x         ) => String(x ?? "").trim().slice(0, 80);
 const ROUTES                                      = {
   state: () => structuredClone(current()),
   pull: async () => { await pull(); return structuredClone(current()); },
-  next: (b) => next(b.cat, b.list, b.exclude),
+  next: (b) => next(b.cat, b.list, b.exclude, b.wish),
+  /** Künstler, die du magst, als Vorschläge für die Auswahl */
+  "artists/mine": () => {
+    const s = current(), list = sources(...basis(s, null)).filter((x) => x.weight > 0).sort((a, b) => b.weight - a.weight).map((x) => x.artist);
+    return [...list, ...spotify.shared.top.filter((a) => !list.some((x) => x.id === a.id))].slice(0, 12);
+  },
+  "artists/search": (b) => deezer.searchArtists(text(b.q)),
   vote: (b) => {
     const { again, ...track } = b.track;
     heard.set(track.id, track.preview);

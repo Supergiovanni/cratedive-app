@@ -7,7 +7,9 @@ export const GENRES                     = [[132, "Pop"], [116, "Rap"], [152, "Ro
 
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts"); // bewusst ohne allow-same-origin
-frame.hidden = true;
+frame.className = "deezer"; // winzig statt versteckt: Versteckte Rahmen bremst Chrome um mehrere Sekunden aus
+frame.tabIndex = -1;
+frame.setAttribute("aria-hidden", "true");
 frame.src = "deezer-rahmen.html";
 const waiting = new Map                          ();
 let ready            ;
@@ -19,13 +21,17 @@ addEventListener("message", (e) => {
 });
 document.body.append(frame);
 
-let count = 0, slot = 0;
+let count = 0;
+/** Wann die letzten Anfragen rausgingen. 44 dürfen sofort los, danach nur so schnell, wie Deezer erlaubt. */
+const sent           = [];
+/** Ist gerade genug Luft für Nebensachen? */
+export const calm = () => sent.filter((t) => t > Date.now() - 5200).length < 15;
 const sleep = (ms        ) => new Promise((r) => setTimeout(r, ms));
 async function get(path        , query                                  = {})               {
   await isReady;
   for (let i = 0; i < 3; i++) {
-    const now = Date.now(), go = Math.max(now, slot);
-    slot = go + 110;
+    const now = Date.now(), go = sent.length < 44 ? now : Math.max(now, sent.shift()  + 5200);
+    sent.push(go);
     await sleep(go - now);
     const n = ++count, q = new URLSearchParams(query                          ).toString();
     const v = await new Promise     ((done) => {
@@ -59,7 +65,13 @@ export async function genre(id        )                  {
 export const isrc = async (id        ) => str((await get(`track/${id}`)).isrc);
 export const artist = async (name        ) => artists(await get("search/artist", { q: name, limit: 5 })).find((a) => same(a.name, name));
 export const related = async (id        ) => artists(await get(`artist/${id}/related`, { limit: 25 }));
-export const top = (id        ) => tracks(`artist/${id}/top`, 15);
+export const top = (id        , limit = 15) => tracks(`artist/${id}/top`, limit);
+export const searchArtists = async (q        ) => artists(await get("search/artist", { q, limit: 8 }));
+/** Zufällige Songs aus einem der Radios dieses Genres, jedes Mal andere. */
+export async function radio(genre        )                   {
+  const all = (await get(`genre/${genre}/radios`)).data ?? [], r = all[Math.floor(Math.random() * all.length)];
+  return r ? tracks(`radio/${Number(r.id)}/tracks`, 50) : [];
+}
 export const chart = (genre        ) => tracks(`chart/${genre}/tracks`, 100);
 /** Hörbuch-Autoren haben bei Deezer fast nur Kapitel, Musiker so gut wie keine. */
 export async function isSpoken(name        ) {

@@ -1,7 +1,9 @@
 import { api } from "./dienst.js";
+import { GENRES } from "./deezer.js";
+import { spotifyApp } from "./kern.js";
 import { openOps, repoName, signedIn, signIn, signOut, whenFailing } from "./speicher.js";
 import * as spotifyLogin from "./spotify.js";
-                                                                               
+                                                                                             
 
                                                                                  
                                                      
@@ -203,7 +205,7 @@ function swipes()                         {
     span === "alles" ? null : bars(data.votes.flatMap((v) => v.at && !(span === "heute" && v.at === midnight(v.at)) ? [v.at] : []), span),
     span === "heute" && list.some((v) => v.at === midnight(v.at )) ? h("p", { className: "hinweis" }, `${list.filter((v) => v.at === midnight(v.at )).length} Songs von heute haben keine Uhrzeit und fehlen deshalb in den Balken.`) : null,
     h("div", { className: "raenge" }, rank("Kommt gut an", liked, null, "Noch kein Ja oder Vielleicht."), rank("Eher nicht deins", nope, null, "Noch kein klares Nein.")),
-    cats.length ? h("div", { className: "rang" }, h("h3", {}, "Treffer je Rubrik"), numbers(cats.map(([c, l]) => [share(l), CATS[c] ?? c]))) : null,
+    cats.length ? h("div", { className: "rang" }, h("h3", {}, "Treffer je Rubrik"), numbers(cats.map(([c, l]) => [share(l), CATS[c] ?? "Selbst gewählt"]))) : null,
     h("div", { className: "rang" }, h("h3", {}, "Alles, was du gewischt hast"), filter, ...(shown.length ? upTo(shown, 20, (v) => h("li", {}, h("span", {}, h("time", {}, time(v)), picture(small(v.track.cover)), h("span", {}, h("b", {}, v.track.title), h("small", {}, v.track.artist)), h("strong", { className: "w-" + v.rating }, RATINGS[v.rating]))), span === "heute" ? "verlauf" : "verlauf lang") : [h("p", { className: "leer" }, "Hier ist nichts.")]))];
 }
 const small = (cover        ) => cover.replace("1000x1000", "250x250");
@@ -215,7 +217,7 @@ const LEVELS                                  = {
   sparen: ["Sparsam", "Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben."],
   extrem: ["Extrem sparen", "Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text."],
 };
-const prefs = { ask: true, intro: false, level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
+const prefs = { ask: true, intro: false, wish: { genres: [], artists: [] }        , level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
 if (matchMedia("(pointer: coarse)").matches) prefs.volume = 1; // Handys haben eigene Lautstärketasten
 const keep = () => localStorage.setItem("einstellungen", JSON.stringify(prefs));
 let battery      = null, low = false;
@@ -425,11 +427,13 @@ function drawContext() {
     choice.blur(); // sonst verstellen A, W, S und D die Auswahl
   } }, option("frage", "immer fragen"), option("frei", "nur Gewischt"),
     ...(data.playlists.length ? [h("optgroup", { label: "Nur dafür wischen, Vorschläge passend dazu" }, ...data.playlists.map((p) => option(p.id, `${p.name} (${p.songs.length})`)))] : []));
-  const kind = h                   ("select", { onchange: () => { cat = kind.value; restart(); } }, ...Object.entries(CATS).map(([k, label]) => h("option", { value: k, selected: k === cat }, label)));
+  const own = wishName(), kind = h                   ("select", { onchange: () => { if (kind.value === "choose") { kind.value = cat; return void chooser(); } cat = kind.value; restart(); } },
+    ...Object.entries(CATS).map(([k, label]) => h("option", { value: k, selected: k === cat }, label)), own ? h("option", { value: "wish", selected: cat === "wish" }, own) : null, h("option", { value: "choose" }, "Selbst auswählen …"));
   context.replaceChildren(h("label", { className: "nur-handy" }, h("span", {}, "Vorschläge"), kind), h("label", {}, h("span", {}, "Ja kommt in"), choice));
-  cats.replaceChildren(...Object.entries(CATS).map(([k, label]) => h("button", { className: k === cat ? "an" : "", "aria-pressed": k === cat, onclick: () => { cat = k; restart(); } }, label)));
+  cats.replaceChildren(...Object.entries(CATS).map(([k, label]) => h("button", { className: k === cat ? "an" : "", "aria-pressed": k === cat, onclick: () => { cat = k; restart(); } }, label)),
+    h("button", { className: cat === "wish" ? "an" : "", "aria-pressed": cat === "wish", onclick: chooser }, cat === "wish" ? own : "Selbst auswählen"));
 }
-function aim(id               ) { if (target !== id) { target = id; if (id != null) cat = "foryou"; restart(); } }
+function aim(id               ) { if (target !== id) { target = id; if (id != null && cat !== "wish") cat = "foryou"; restart(); } }
 /** Kategorie oder Ziel gewechselt: alte Vorschläge verwerfen. */
 function restart(keepSongs          = []) {
   closePick();
@@ -442,7 +446,7 @@ function restart(keepSongs          = []) {
 function fill()                {
   if (loading) return loading;
   const mine = generation;
-  const job = api         ("next", { cat, list: target, exclude: queue })
+  const job = api         ("next", { cat, list: target, exclude: queue, wish: prefs.wish })
     .then((tracks) => {
       if (mine !== generation) return;
       const have = new Set([...queue.map((t) => t.id), ...data.votes.map((v) => v.track.id)]);
@@ -474,12 +478,12 @@ async function show(autoplay         ) {
   card.dataset.id = String(t.id);
   deck.append(card);
   text.replaceChildren(h("h1", {}, t.title), h("p", { className: "artist" }, t.artist, h("span", { className: "genre" }, t.genre ?? "")), h("p", { className: t.again ? "grund zweite" : "grund" }, t.reason));
-  void findGenre(t);
+  setTimeout(() => { if (queue[0] === t) void findGenre(t); }, 400); // wer schnell weiterwischt, spart die Anfrage
   cssVar("--zeit", 0);
   if (autoplay && view === "entdecken") play(t.id, t.preview); else status();
   void paint(t);
   void recolor(t);
-  if (queue.length < 3) fill().catch(() => {});
+  if (queue.length < 5) fill().catch(() => {});
 }
 async function paint(t       ) {
   const mine = card, plate = mine?.firstElementChild                           ;
@@ -492,8 +496,12 @@ async function paint(t       ) {
   const c = await press(t, deck.clientWidth || innerHeight * 0.56).catch(() => null);
   if (c && mine === card && art === level() + prefs.bw) { plate.dataset.art = art; plate.replaceChildren(c); }
 }
+const asking = new Map                         ();
 async function findGenre(t       ) {
-  if (t.genre === undefined) t.genre = await api        ("genre", { id: t.id }).catch(() => "");
+  if (t.genre === undefined) {
+    if (!asking.has(t.id)) asking.set(t.id, api        ("genre", { id: t.id }).catch(() => ""));
+    t.genre = await asking.get(t.id);
+  }
   const at = text.querySelector(".genre");
   if (queue[0] === t && at) at.textContent = t.genre;
 }
@@ -808,16 +816,57 @@ async function openInSpotify() {
   opening = true;
   if (!audio.paused) toggle();
   try {
-    const page = window.open((await api                 ("spotify/link", { track: t })).url, "_blank");
+    const { url } = await api                 ("spotify/link", { track: t });
+    if (/Android/.test(navigator.userAgent)) { location.href = spotifyApp(url); opening = false; return; }
+    const page = window.open(url, "_blank");
     if (page) page.opener = null; else tell("Der Browser hat das neue Fenster blockiert.");
   } catch (e) { complain(e); }
   opening = false;
 }
 
+/* ---------- Selbst auswählen ---------- */
+/** Kurzer Name der Auswahl, zum Beispiel „Rap, Drake + 2“. */
+function wishName()         {
+  const all = [...prefs.wish.genres.map((id) => GENRES.find(([k]) => k === id)?.[1] ?? ""), ...prefs.wish.artists.map((a) => a.name)];
+  return all.slice(0, 2).join(", ") + (all.length > 2 ? ` + ${all.length - 2}` : "");
+}
+function chooser() {
+  const genres = new Set(prefs.wish.genres), artists = new Map(prefs.wish.artists.map((a) => [a.id, a]));
+  const chip = (label        , on         , detail        , tap            ) => h("button", { type: "button", className: "wahl", "aria-pressed": on, onclick: tap }, label, detail ? h("small", {}, detail) : null);
+  const genreRow = h("div", { className: "auswahlreihe" }), artistRow = h("div", { className: "auswahlreihe" }), start = h                   ("button", { type: "button", className: "haupttat" }, "Los");
+  const field = h                  ("input", { type: "search", maxLength: 80, placeholder: "Künstler suchen", "aria-label": "Künstler suchen", autocomplete: "off", spellcheck: false });
+  let offers           = [], mine           = [], timer = 0, turn = 0;
+  const fans = (n        ) => (n >= 1e6 ? (n / 1e6).toLocaleString("de", { maximumFractionDigits: 1 }) + " Mio. Fans" : n >= 1000 ? Math.round(n / 1000) + " Tsd. Fans" : n ? n + " Fans" : "");
+  const paintChips = () => {
+    genreRow.replaceChildren(...GENRES.map(([id, name]) => chip(name, genres.has(id), "", () => { if (!genres.delete(id)) genres.add(id); paintChips(); })));
+    const list = [...artists.values(), ...offers.filter((a) => !artists.has(a.id))];
+    artistRow.replaceChildren(...list.map((a) => chip(a.name, artists.has(a.id), field.value.trim() && !artists.has(a.id) ? fans(a.nb_fan) : "", () => { if (!artists.delete(a.id)) artists.set(a.id, a); paintChips(); })));
+    if (!list.length && field.value.trim()) artistRow.append(h("p", {}, "Nichts gefunden."));
+    start.disabled = !genres.size && !artists.size;
+  };
+  const upward = () => { if (matchMedia("(pointer: coarse)").matches) field.scrollIntoView({ block: "start" }); }; // sonst liegen die Treffer unter der Tastatur
+  field.addEventListener("focus", () => setTimeout(upward, 300));
+  field.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = field.value.trim(), me = ++turn;
+    if (!q) { offers = mine; return paintChips(); }
+    timer = setTimeout(async () => { const found = await api          ("artists/search", { q }).catch((e) => { complain(e); return []            ; }); if (me === turn) { offers = found; paintChips(); upward(); } }, 250);
+  });
+  const box = h                   ("dialog", { className: "fenster auswaehlen", "aria-label": "Selbst auswählen", onclose: () => box.remove() },
+    h("h2", {}, "Was willst du hören?"), h("p", {}, "Du bekommst Songs von allem, was du antippst. Was du schon kennst, bleibt draußen."),
+    h("h3", {}, "Genres"), genreRow, h("h3", {}, "Künstler"), field, artistRow,
+    h("div", { className: "unten" }, h("button", { type: "button", className: "still", onclick: () => box.close() }, "Abbrechen"), start));
+  start.onclick = () => { prefs.wish = { genres: [...genres], artists: [...artists.values()] }; keep(); cat = "wish"; box.close(); restart(); };
+  body.append(box);
+  paintChips();
+  box.showModal();
+  void api          ("artists/mine").then((a) => { mine = a; if (!field.value.trim()) { offers = a; paintChips(); } });
+}
+
 /* ---------- Einführung ---------- */
 function intro() {
   const way = (area        , name        , key        , text        ) => h("li", { className: area }, h("b", {}, name, h("kbd", {}, key)), h("span", {}, text));
-  const box = h                   ("dialog", { className: "einfuehrung", "aria-label": "Einführung", onclose: () => { box.remove(); prefs.intro = true; keep(); } },
+  const box = h                   ("dialog", { className: "fenster einfuehrung", "aria-label": "Einführung", onclose: () => { box.remove(); prefs.intro = true; keep(); } },
     h("h2", {}, "Wisch die Platte"),
     h("ul", {}, way("hoch", "Vielleicht", "W", "kommt später nochmal"), way("links", "Nein", "A", "weniger davon"), h("li", { className: "scheibe", "aria-hidden": "true" }), way("rechts", "Ja", "D", "ab in eine Playlist"), way("runter", "Ohne Wertung", "S", "zählt nicht")),
     h("p", {}, "Tipp auf die Platte, um die Musik anzuhalten."),
@@ -879,8 +928,7 @@ go("entdecken");
 say("Suche Songs …");
 whenFailing(complain);
 async function boot() {
-  data = await api      ("pull");
-  await spotifyLogin.start();
+  [data] = await Promise.all([api      ("pull"), spotifyLogin.start()]);
   const back = await spotifyLogin.comeBack();
   spotify = await api         ("spotify");
   restart();

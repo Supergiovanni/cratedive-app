@@ -98,6 +98,9 @@ export function secondChances(s       , gap = 50)          {
   return s.votes.slice(0, Math.max(0, s.votes.length - gap)).filter((v) => v.rating === "bit" && !v.first && !sorted.has(v.track.id) && !isBlocked(s.blocked, v.track.artist, v.track.title)).map((v) => v.track);
 }
 
+/** Android öffnet damit die Spotify-App. Fehlt sie, geht es im Browser weiter. */
+export const spotifyApp = (url        ) => `intent://${url.replace("https://", "")}#Intent;scheme=https;package=com.spotify.music;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+
 /** Zufällige Reihenfolge, höheres Gewicht kommt eher zuerst. */
 export const shuffle =    (list     , weight                             ) =>
   list.map((x, i) => [Math.log(Math.random() || 1e-12) / Math.max(1e-9, weight(x, i)), x]         ).sort((a, b) => b[0] - a[0]).map((p) => p[1]);
