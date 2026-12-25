@@ -2,6 +2,9 @@
 import { isChapter } from "./kern.js";
                                                 
 
+export const GENRES                     = [[132, "Pop"], [116, "Rap"], [152, "Rock"], [113, "Dance"], [165, "R&B"], [85, "Alternative"], [106, "Electro"], [466, "Folk"], [144, "Reggae"], [129, "Jazz"],
+  [173, "Filme und Spiele"], [464, "Metal"], [169, "Soul und Funk"], [197, "Latin"], [98, "Klassik"]];
+
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts"); // bewusst ohne allow-same-origin
 frame.hidden = true;
@@ -46,6 +49,12 @@ const artists = (v     )           => (v.data ?? []).map((a     ) => ({ id: a.id
 const same = (a        , b        ) => a.toLowerCase() === b.toLowerCase();
 
 export const single = async (id        ) => track(await get(`track/${id}`))[0];
+/** Genre des Albums, zu dem der Song gehört. Einzelne Songs haben bei Deezer keins. */
+export async function genre(id        )                  {
+  const album = (await get(`track/${id}`)).album?.id;
+  const g = album ? (await get(`album/${album}`)).genres?.data?.[0] : null;
+  return g ? (GENRES.find(([k]) => k === g.id)?.[1] ?? str(g.name)) : "";
+}
 /** Weltweite Nummer der Aufnahme, um denselben Song bei Spotify zu finden. */
 export const isrc = async (id        ) => str((await get(`track/${id}`)).isrc);
 export const artist = async (name        ) => artists(await get("search/artist", { q: name, limit: 5 })).find((a) => same(a.name, name));

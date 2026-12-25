@@ -181,7 +181,7 @@ const LEVELS                                  = {
   sparen: ["Sparsam", "Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben."],
   extrem: ["Extrem sparen", "Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text."],
 };
-const prefs = { level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
+const prefs = { ask: true, level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
 const keep = () => localStorage.setItem("einstellungen", JSON.stringify(prefs));
 let battery      = null, low = false;
 const level = ()        => (prefs.auto && low && prefs.level !== "extrem" ? "sparen" : prefs.level);
@@ -370,29 +370,33 @@ const CATS                         = { foryou: "Passt zu dir", new: "Neu", chart
 const CSS_NAME                         = { yes: "ja", bit: "bisschen", no: "nein", skip: "ohne" };
 let view       = "entdecken", cat = "foryou", target                = null, queue          = [];
 let busy = false, started = false, generation = 0, loading                       = null, card                     = null;
-const targetList = () => data.playlists.find((p) => p.id === target);
 
 const deck = h("div", { className: "deck" }), text = h("div", { className: "text", "aria-live": "polite" }), context = h("div", { className: "kontext" }), cats = h("div", { className: "kategorien" });
 const sleeve = h                  ("img", { className: "cover", alt: "", draggable: false, hidden: true });
 deck.insertAdjacentHTML("beforeend", ARM);
 deck.insertAdjacentHTML("beforeend", TONEARM);
-const act = (r        , label        , key        ) => h("button", { className: CSS_NAME[r], onclick: () => vote(r) }, h("span", {}, label), h("kbd", {}, key));
+const act = (r        , label        , key        ) => h("button", { className: CSS_NAME[r], onclick: () => decide(r) }, h("span", {}, label), h("kbd", {}, key));
 const pauseButton = h("button", { className: "pause", onclick: toggle, "aria-label": "Abspielen" });
 const volume = h("input", { type: "range", className: "fader", min: 0, max: 1, step: 0.01, value: prefs.volume, "aria-label": "Lautstärke", title: "Lautstärke", oninput: (e     ) => setVolume(Number(e.target.value)), onchange: keep });
 const stage = h("div", { className: "buehne" }, act("bit", "Bisschen", "W"), h("div", { className: "stand" }, h("div", { className: "tisch" }, sleeve, h("div", { className: "geraet" }, deck, pauseButton, volume))),
   act("no", "Nein", "A"), text, act("yes", "Ja", "D"),
-  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, "Zurück"), h("button", { onclick: () => vote("skip") }, "Ohne Wertung weiter")));
+  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, "Zurück", h("kbd", {}, "Z")), h("button", { className: "ohne-wertung", onclick: () => decide("skip") }, "Ohne Wertung weiter", h("kbd", {}, "S"))));
 
 function drawContext() {
-  const p = targetList();
-  context.replaceChildren(...(p
-    ? [h("strong", {}, "Für " + p.name), h("span", {}, `${p.songs.length} Songs`), h("button", { onclick: () => aim(null) }, "Beenden")]
-    : [h("strong", {}, "Frei wischen"), h("span", {}, "landet in Gewischt")]));
+  const now = target ?? (prefs.ask ? "frage" : "frei"), option = (value                 , label        ) => h("option", { value, selected: value === now }, label);
+  const choice = h                   ("select", { onchange: () => {
+    const v = choice.value;
+    if (v === "frage" || v === "frei") { prefs.ask = v === "frage"; keep(); aim(null); drawContext(); } else aim(Number(v));
+    choice.blur(); // sonst verstellen A, W, S und D die Auswahl
+  } }, option("frage", "jedes Mal fragen"), option("frei", "nur Gewischt"),
+    ...(data.playlists.length ? [h("optgroup", { label: "Nur dafür wischen, Vorschläge passend dazu" }, ...data.playlists.map((p) => option(p.id, `${p.name} (${p.songs.length})`)))] : []));
+  context.replaceChildren(h("label", {}, h("span", {}, "Ja kommt in"), choice));
   cats.replaceChildren(...Object.entries(CATS).map(([k, label]) => h("button", { className: k === cat ? "an" : "", "aria-pressed": k === cat, onclick: () => { cat = k; restart(); } }, label)));
 }
 function aim(id               ) { if (target !== id) { target = id; if (id != null) cat = "foryou"; restart(); } }
 /** Kategorie oder Ziel gewechselt: alte Vorschläge verwerfen. */
 function restart(keepSongs          = []) {
+  closePick();
   generation++;
   loading = null;
   queue = keepSongs;
@@ -433,7 +437,8 @@ async function show(autoplay         ) {
   card = h("div", { className: "karte vorn" }, h("div", { className: "platte" }));
   card.dataset.id = String(t.id);
   deck.append(card);
-  text.replaceChildren(h("h1", {}, t.title), h("p", { className: "artist" }, t.artist), h("p", { className: "grund" }, t.reason));
+  text.replaceChildren(h("h1", {}, t.title), h("p", { className: "artist" }, t.artist, h("span", { className: "genre" }, t.genre ?? "")), h("p", { className: "grund" }, t.reason));
+  void findGenre(t);
   cssVar("--zeit", 0);
   if (autoplay && view === "entdecken") play(t.id, t.preview); else status();
   void paint(t);
@@ -451,15 +456,90 @@ async function paint(t       ) {
   const c = await press(t, deck.clientWidth || innerHeight * 0.56).catch(() => null);
   if (c && mine === card && art === level() + prefs.bw) { plate.dataset.art = art; plate.replaceChildren(c); }
 }
-async function vote(rating        ) {
+async function findGenre(t       ) {
+  if (t.genre === undefined) t.genre = await api        ("genre", { id: t.id }).catch(() => "");
+  const at = text.querySelector(".genre");
+  if (queue[0] === t && at) at.textContent = t.genre;
+}
+
+/* ---------- Kiste: in welche Playlist? ---------- */
+                                                                                                   
+let pick                                                         = null;
+/** Wie gut passt der Song in diese Playlist? Name, gleiche Künstler, gleiches Genre. */
+function fits(p          , t       )         {
+  const same = p.songs.filter((s) => s.track.artist_id === t.artist_id).length, genre = p.songs.filter((s) => t.genre && s.track.genre === t.genre).length;
+  return (t.genre && p.name.toLowerCase().includes(t.genre.toLowerCase()) ? 4 : 0) + Math.min(3, same) + (genre * 2) / (p.songs.length || 1);
+}
+/** Ja, Nein und so weiter aus Tasten, Knöpfen und Wischen. Ja fragt bei Bedarf nach der Playlist. */
+function decide(r        ) {
+  if (r === "yes" && target == null && prefs.ask) return pick ? void choose(pick.at) : openPick();
+  closePick();
+  void vote(r);
+}
+function openPick() {
+  const t = queue[0];
+  if (!t || !card || busy || view !== "entdecken") return;
+  const slots         = data.playlists.map((p) => ({ id: p.id, name: p.name, detail: songs(p.songs.length), cover: p.songs[0]?.track.cover }));
+  if (t.genre && !data.playlists.some((p) => p.name.toLowerCase() === t.genre .toLowerCase())) slots.push({ id: null, name: t.genre, detail: "Neue Playlist", fresh: true });
+  slots.push({ id: null, name: "Nur Gewischt", detail: "später einsortieren" });
+  const score = data.playlists.map((p) => fits(p, t)), best = Math.max(0, ...score);
+  const box = h("div", { className: "kiste", role: "dialog", "aria-label": "Playlist wählen" }, h("h2", {}, "Wohin damit?"),
+    h("div", { className: "faecher" }, ...slots.map((s, i) => h("button", { onclick: () => void choose(i), onpointermove: () => mark(i) },
+      h("span", { className: "huelle" }, s.cover ? h("img", { src: small(s.cover), alt: "" }) : h("i", {}, s.fresh ? "+" : "")), h("span", {}, h("b", {}, s.name), h("small", {}, s.detail)), h("kbd", {}, i < 9 ? String(i + 1) : "")))),
+    h("p", {}, h("kbd", {}, "W"), h("kbd", {}, "S"), " wählen ", h("kbd", {}, "D"), " ablegen ", h("kbd", {}, "A"), " doch nicht"),
+    h("button", { className: "abbruch", onclick: closePick }, "Doch nicht"));
+  pick = { box, slots, at: 0 };
+  card.dataset.wartet = "";
+  stage.append(box);
+  mark(best ? score.indexOf(best) : slots.length - 1);
+}
+function mark(i        ) {
+  if (!pick) return;
+  pick.at = (i + pick.slots.length) % pick.slots.length;
+  pick.box.querySelectorAll(".faecher button").forEach((b, k) => { b.classList.toggle("an", k === pick .at); if (k === pick .at) { b.setAttribute("aria-current", "true"); b.scrollIntoView({ block: "nearest" }); } else b.removeAttribute("aria-current"); });
+}
+function closePick() {
+  if (!pick) return;
+  const { box } = pick;
+  pick = null;
+  if (card) delete card.dataset.wartet;
+  box.classList.add("zu");
+  setTimeout(() => box.remove(), 380);
+}
+/** Die Platte fliegt in das gewählte Fach. */
+async function choose(i        ) {
+  if (!pick || !card || busy) return;
+  mark(i);
+  const slot = pick.slots[i], a = pick.box.querySelectorAll(".huelle")[i].getBoundingClientRect(), b = deck.getBoundingClientRect(), fly = card;
+  let id = slot.id;
+  if (slot.fresh) {
+    if (!(await change("playlist", { do: "create", name: slot.name, songs: [] }))) return;
+    id = data.playlists[data.playlists.length - 1].id;
+  }
+  fly.style.setProperty("--zx", a.x + a.width / 2 - b.x - b.width / 2 + "px");
+  fly.style.setProperty("--zy", a.y + a.height / 2 - b.y - b.height / 2 + "px");
+  fly.style.setProperty("--zs", String(a.width / b.width));
+  // Eigene Ebene, damit die Platte über der Kiste fliegt und nicht dahinter verschwindet.
+  const air = h("div", { className: "flug" });
+  Object.assign(air.style, { left: b.x + "px", top: b.y + "px", width: b.width + "px" });
+  air.style.setProperty("--d", b.width + "px");
+  body.append(air);
+  air.append(fly);
+  fly.getBoundingClientRect(); // Startpunkt festhalten
+  setTimeout(() => air.remove(), 600);
+  closePick();
+  await vote("yes", id, "kiste");
+}
+async function vote(rating        , list = target, way = CSS_NAME[rating]) {
   const t = queue[0];
   if (!t || !card || busy || view !== "entdecken") return;
   busy = true;
   started = true;
-  try { data = await api      ("vote", { track: t, rating, ...(target != null ? { list: target } : { cat }) }); }
+  try { data = await api      ("vote", { track: t, rating, ...(list != null && { list }), ...(target == null && { cat }) }); }
   catch (e) { complain(new Error("Nicht gespeichert: " + (e         ).message)); busy = false; return; }
   const old = card;
-  old.dataset.weg = stage.dataset.treffer = CSS_NAME[rating];
+  old.dataset.weg = way;
+  stage.dataset.treffer = CSS_NAME[rating];
   card = null;
   setTimeout(() => { old.remove(); delete stage.dataset.treffer; }, 420);
   if (queue[0] === t) queue.shift();
@@ -471,13 +551,14 @@ async function vote(rating        ) {
 }
 async function undo() {
   if (busy || view !== "entdecken") return;
+  closePick();
   busy = true;
   try {
-    const r = await api                                                           ("undo", {});
+    const r = await api                                                                               ("undo", {});
     if (r) {
       data = r.state;
       started = true;
-      const list = data.playlists.some((p) => p.id === r.list) ? r.list : null;
+      const list = !r.cat && data.playlists.some((p) => p.id === r.list) ? r.list : null; // mit Rubrik: frei gewischt, danach einsortiert
       if (list !== target) { target = list; restart([r.track]); } else { queue.unshift(r.track); drawContext(); void show(true); }
     }
   } catch (e) { complain(new Error("Zurück ging nicht: " + (e         ).message)); }
@@ -648,6 +729,7 @@ const NAV                       = { entdecken: "Entdecken", gewischt: "Gewischt"
 const nav = h("nav", { className: "haupt" }, ...(Object.keys(NAV)          ).map((k) => h("button", { "data-view": k, onclick: () => { open = null; go(k); } }, NAV[k])));
 body.append(nav, h("main", {}, ...Object.values(views)));
 function go(v      ) {
+  if (v !== "entdecken") closePick();
   view = v;
   body.dataset.view = v;
   for (const [k, e] of Object.entries(views)) e.hidden = k !== v;
@@ -660,31 +742,42 @@ function go(v      ) {
 let from                          = null;
 function pull(e              ) {
   const dx = e.clientX - from [0], dy = e.clientY - from [1], side = Math.abs(dx) >= Math.abs(dy);
-  const r                = side ? (dx > 0 ? "yes" : "no") : dy < 0 ? "bit" : null;
-  return { dx, dy: dy > 0 ? dy * 0.2 : dy, r, p: r ? Math.min(1, Math.max(Math.abs(dx), Math.abs(dy)) / Math.min(130, deck.clientWidth * 0.28)) : 0, far: Math.hypot(dx, dy) };
+  const r         = side ? (dx > 0 ? "yes" : "no") : dy < 0 ? "bit" : "skip";
+  return { dx, dy, r, p: Math.min(1, Math.max(Math.abs(dx), Math.abs(dy)) / Math.min(130, deck.clientWidth * 0.28)), far: Math.hypot(dx, dy) };
 }
 function setPull(x = 0, y = 0, p = 0, r                = null) {
   const s = stage.style;
   s.setProperty("--dx", x + "px"); s.setProperty("--dy", y + "px"); s.setProperty("--zug", String(p));
   if (r) stage.dataset.zug = CSS_NAME[r]; else delete stage.dataset.zug;
 }
-deck.addEventListener("pointerdown", (e) => { if (e.button || busy) return; from = [e.clientX, e.clientY]; deck.setPointerCapture(e.pointerId); stage.classList.add("zieht"); });
+deck.addEventListener("pointerdown", (e) => { if (e.button || busy) return; if (pick) return closePick(); from = [e.clientX, e.clientY]; deck.setPointerCapture(e.pointerId); stage.classList.add("zieht"); });
 deck.addEventListener("pointermove", (e) => { if (from) { const q = pull(e); setPull(q.dx, q.dy, q.p, q.r); } });
 const drop = (e              , ok         ) => {
   if (!from) return;
   const q = pull(e);
   from = null;
   stage.classList.remove("zieht");
-  if (ok && q.r && q.p >= 1) void vote(q.r); else if (ok && q.far < 6) toggle();
+  if (ok && q.p >= 1) decide(q.r); else if (ok && q.far < 6) toggle();
   setPull();
 };
 deck.addEventListener("pointerup", (e) => drop(e, true));
 deck.addEventListener("pointercancel", (e) => drop(e, false));
-const KEYS                         = { ArrowRight: "yes", KeyD: "yes", ArrowLeft: "no", KeyA: "no", ArrowUp: "bit", KeyW: "bit" };
+const KEYS                         = { ArrowRight: "yes", KeyD: "yes", ArrowLeft: "no", KeyA: "no", ArrowUp: "bit", KeyW: "bit", ArrowDown: "skip", KeyS: "skip" };
 addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || view !== "entdecken") return;
   const range = (e.target               ).matches("input");
-  if (KEYS[e.code] && !(range && e.code.startsWith("Arrow"))) { e.preventDefault(); void vote(KEYS[e.code]); }
+  if ((e.target               ).matches("select")) return;
+  if (pick) {
+    const r = KEYS[e.code], n = Number(e.key);
+    if (r === "yes" || e.code === "Enter") void choose(pick.at);
+    else if (r === "no" || e.code === "Escape") closePick();
+    else if (r) mark(pick.at + (r === "bit" ? -1 : 1));
+    else if (n >= 1 && n <= pick.slots.length) void choose(n - 1);
+    else if (e.code === "Space") toggle();
+    else return;
+    return e.preventDefault();
+  }
+  if (KEYS[e.code] && !(range && e.code.startsWith("Arrow"))) { e.preventDefault(); decide(KEYS[e.code]); }
   else if (e.code === "Space") { e.preventDefault(); toggle(); }
   else if (e.key.toLowerCase() === "z") void undo();
 });

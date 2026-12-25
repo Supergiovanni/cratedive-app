@@ -5,8 +5,8 @@ import { backup, change, current, flush, pull } from "./speicher.js";
 import * as spotify from "./spotify.js";
                                                 
 
-const GENRES                     = [[116, "Rap"], [152, "Rock"], [113, "Dance"], [165, "R&B"], [85, "Alternative"], [106, "Electro"], [466, "Folk"], [144, "Reggae"], [129, "Jazz"],
-  [173, "Filme und Spiele"], [464, "Metal"], [169, "Soul und Funk"], [197, "Latin"], [98, "Klassik"]];
+/** Pop fehlt hier, das ist ja keine andere Ecke. */
+const GENRES = deezer.GENRES.filter(([id]) => id !== 132);
 /** Ähnliche Künstler ändern sich kaum, daher auf dem Gerät gemerkt. */
 const RELATED = "cratedive-aehnlich", related = new Map                  (JSON.parse(localStorage.getItem(RELATED) ?? "[]"));
 
@@ -48,6 +48,8 @@ async function next(cat        , target               , exclude         )       
   return out;
 }
 
+/** Hörproben der letzten Wertungen, damit „Zurück“ sofort geht. */
+const heard = new Map                ();
 const run = (op    ) => { change(op); return structuredClone(current()); };
 const text = (x         ) => String(x ?? "").trim().slice(0, 80);
 /** Alles, was die Oberfläche fragen oder ändern kann. */
@@ -55,12 +57,12 @@ const ROUTES                                      = {
   state: () => structuredClone(current()),
   pull: async () => { await pull(); return structuredClone(current()); },
   next: (b) => next(b.cat, b.list, b.exclude),
-  vote: (b) => run({ do: "vote", at: Date.now(), track: b.track, rating: b.rating, ...(b.list != null && { list: b.list }), ...(b.cat && { cat: b.cat }) }),
+  vote: (b) => { heard.set(b.track.id, b.track.preview); return run({ do: "vote", at: Date.now(), track: b.track, rating: b.rating, ...(b.list != null && { list: b.list }), ...(b.cat && { cat: b.cat }) }); },
   undo: async () => {
     const v = current().votes.at(-1);
     if (!v) return null;
-    const { preview } = await deezer.single(v.track.id);
-    return { track: { ...v.track, preview }, list: v.list ?? null, state: run({ do: "undo", at: Date.now(), id: v.track.id }) };
+    const preview = heard.get(v.track.id) ?? (await deezer.single(v.track.id)).preview;
+    return { track: { ...v.track, preview }, list: v.list ?? null, cat: v.cat ?? null, state: run({ do: "undo", at: Date.now(), id: v.track.id }) };
   },
   playlist: (b) => {
     const name = text(b.name), at = Date.now(), songs           = b.songs ?? [];
@@ -69,6 +71,7 @@ const ROUTES                                      = {
   },
   block: (b) => run({ do: "block", at: Date.now(), name: text(b.name), on: b.on === true }),
   reset: async () => { await backup(); const s = run({ do: "reset", at: Date.now() }); await flush(); return s; },
+  genre: (b) => deezer.genre(b.id),
   preview: async (b) => ({ url: (await deezer.single(b.id)).preview }),
   spotify: () => spotify.view(),
   "spotify/plays": () => spotify.plays(),
