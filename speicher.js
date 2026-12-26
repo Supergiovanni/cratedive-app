@@ -1,4 +1,5 @@
 // Liest und schreibt das private GitHub-Projekt. Der Schlüssel verlässt das Gerät nur Richtung api.github.com.
+import { tx } from "./sprache.js";
 import { apply,         } from "./kern.js";
                                         
 
@@ -16,21 +17,21 @@ async function call(where        , a        , init              = {}, raw = fals
   let r          ;
   try {
     r = await fetch(where, { ...init, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: { Authorization: "Bearer " + a.key, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" } });
-  } catch { throw new Refused(0, "GitHub ist nicht erreichbar"); }
-  if (r.status === 401) throw new Refused(401, "Dein Schlüssel ist abgelaufen oder gelöscht. Melde dich in den Einstellungen ab und trag einen neuen ein");
+  } catch { throw new Refused(0, tx("GitHub ist nicht erreichbar")); }
+  if (r.status === 401) throw new Refused(401, tx("Dein Schlüssel ist abgelaufen oder gelöscht. Melde dich in den Einstellungen ab und trag einen neuen ein"));
   return r;
 }
 
 /** Prüft den Schlüssel, bevor er gespeichert wird. Zu mächtige Schlüssel werden abgelehnt. */
 export async function signIn(repo        , key        ) {
   const a = { repo: repo.trim(), key: key.trim() };
-  if (!/^[\w.-]+\/[\w.-]+$/.test(a.repo)) throw new Error("Das Projekt schreibt man so: name/cratedive-data");
-  if (!a.key.startsWith("github_pat_")) throw new Error("Bitte nimm einen „Fine-grained“-Schlüssel. Er beginnt mit github_pat_ und öffnet nur dieses eine Projekt");
-  const r = await call(url("", a), a).catch((e) => { throw e.status === 401 ? new Error("Dieser Schlüssel stimmt nicht oder ist abgelaufen. Kopier ihn nochmal ganz oder mach einen neuen") : e; });
-  if (!r.ok) throw new Error("Dieses Projekt gibt es nicht, oder der Schlüssel darf nicht hinein");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(a.repo)) throw new Error(tx("Das Projekt schreibt man so: name/cratedive-data"));
+  if (!a.key.startsWith("github_pat_")) throw new Error(tx("Bitte nimm einen „Fine-grained“-Schlüssel. Er beginnt mit github_pat_ und öffnet nur dieses eine Projekt"));
+  const r = await call(url("", a), a).catch((e) => { throw e.status === 401 ? new Error(tx("Dieser Schlüssel stimmt nicht oder ist abgelaufen. Kopier ihn nochmal ganz oder mach einen neuen")) : e; });
+  if (!r.ok) throw new Error(tx("Dieses Projekt gibt es nicht, oder der Schlüssel darf nicht hinein"));
   const info = await r.json();
-  if (info.private !== true) throw new Error("Halt: Dieses Projekt ist öffentlich. Stell es auf GitHub erst auf „Private“");
-  if (!info.permissions?.push) throw new Error("Der Schlüssel darf nur lesen. Er braucht „Contents: Read and write“");
+  if (info.private !== true) throw new Error(tx("Halt: Dieses Projekt ist öffentlich. Stell es auf GitHub erst auf „Private“"));
+  if (!info.permissions?.push) throw new Error(tx("Der Schlüssel darf nur lesen. Er braucht „Contents: Read and write“"));
   localStorage.setItem(BOX, JSON.stringify(a));
   access = a;
 }
@@ -41,16 +42,16 @@ async function load   (path        )                                           {
   const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "", name = path.slice(path.lastIndexOf("/") + 1);
   const l = await call(url(`/contents/${dir}`), access );
   if (l.status === 404) return null;
-  if (!l.ok) throw new Refused(l.status, "GitHub antwortet gerade nicht richtig");
+  if (!l.ok) throw new Refused(l.status, tx("GitHub antwortet gerade nicht richtig"));
   const sha = (await l.json()).find((f     ) => f.name === name)?.sha;
   if (!sha) return null;
   const r = await call(url(`/git/blobs/${sha}`), access , {}, true); // auch für Dateien über 1 MB
-  if (!r.ok) throw new Refused(r.status, "GitHub antwortet gerade nicht richtig");
+  if (!r.ok) throw new Refused(r.status, tx("GitHub antwortet gerade nicht richtig"));
   return { sha, data: await r.json() };
 }
 async function store(path        , data         , sha                    , message        ) {
   const r = await call(url(`/contents/${path}`), access , { method: "PUT", body: JSON.stringify({ message, content: encode(JSON.stringify(data)), ...(sha && { sha }) }) });
-  if (!r.ok) throw new Refused(r.status, r.status === 403 ? "Der Schlüssel darf hier nicht schreiben" : "Speichern bei GitHub ging nicht");
+  if (!r.ok) throw new Refused(r.status, r.status === 403 ? tx("Der Schlüssel darf hier nicht schreiben") : tx("Speichern bei GitHub ging nicht"));
 }
 /** Lesen, ändern, schreiben. War ein anderes Gerät schneller, nochmal von vorn. */
 export async function update   (path        , empty   , message        , edit                )             {

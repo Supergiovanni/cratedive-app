@@ -1,3 +1,4 @@
+import { LANG, LANGUAGES, setLanguage, tx } from "./sprache.js";
 import { api } from "./dienst.js";
 import { GENRES } from "./deezer.js";
 import { spotifyApp } from "./kern.js";
@@ -54,8 +55,8 @@ async function syncSpotify() {
 }
 const link = (href        , text        ) => h("a", { href, target: "_blank", rel: "noopener" }, text);
 /** Kopiert, ohne den Wert zu zeigen. */
-function copyButton(text        , label = "Kopieren") {
-  const b = h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert"; setTimeout(() => (b.textContent = label), 2500); } catch { tell("Kopieren hat der Browser nicht erlaubt."); } } }, label);
+function copyButton(text        , label = tx("Kopieren")) {
+  const b = h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = tx("Kopiert"); setTimeout(() => (b.textContent = label), 2500); } catch { tell(tx("Kopieren hat der Browser nicht erlaubt.")); } } }, label);
   return b;
 }
 /** Der stündliche Zeitplan. Zugang und Client secret stehen nur hier im Arbeitsspeicher, bis die Seite zugeht. */
@@ -63,47 +64,47 @@ let timerAccess                                           = null;
 function timerSettings()                {
   if (!spotify.connected) return [];
   const github = "https://github.com/" + repoName(), box = (...c       ) => h("div", { className: "zeitplan" }, ...c);
-  const head = (note        ) => h("header", {}, h("h2", {}, "Hörverlauf"), h("p", {}, note));
-  const agree = (label        , className        ) => { const b = h("button", { className, onclick: () => working(b, "Öffnet Spotify …", async () => { location.href = (await api                 ("spotify/start", { client_id: spotify.client_id, timer: true })).url; }) }, label); return b; };
+  const head = (note        ) => h("header", {}, h("h2", {}, tx("Hörverlauf")), h("p", {}, note));
+  const agree = (label        , className        ) => { const b = h("button", { className, onclick: () => working(b, tx("Öffnet Spotify …"), async () => { location.href = (await api                 ("spotify/start", { client_id: spotify.client_id, timer: true })).url; }) }, label); return b; };
   if (timerAccess) {
-    const row = (name        , value        ) => h("li", {}, h("code", {}, name), " ", copyButton(name, "Name kopieren"), " ", copyButton(value, "Wert kopieren"));
-    return [box(head("Fast fertig. GitHub braucht jetzt drei Werte."),
+    const row = (name        , value        ) => h("li", {}, h("code", {}, name), " ", copyButton(name, tx("Name kopieren")), " ", copyButton(value, tx("Wert kopieren")));
+    return [box(head(tx("Fast fertig. GitHub braucht jetzt drei Werte.")),
       h("ol", { className: "schritte" },
-        h("li", {}, "Öffne ", link(github + "/settings/secrets/actions/new", "Neues Secret bei GitHub"), " dreimal und trag jedes Mal Namen und Wert ein:",
+        h("li", {}, tx("Öffne "), link(github + "/settings/secrets/actions/new", tx("Neues Secret bei GitHub")), tx(" dreimal und trag jedes Mal Namen und Wert ein:"),
           h("ul", { className: "werte" }, row("SPOTIFY_CLIENT_ID", spotify.client_id), row("SPOTIFY_CLIENT_SECRET", timerAccess.secret), row("SPOTIFY_REFRESH_TOKEN", timerAccess.token))),
-        h("li", {}, "Gibt es die drei schon, ersetz nur SPOTIFY_REFRESH_TOKEN: ", link(github + "/settings/secrets/actions", "Alle Secrets"), "."),
-        h("li", {}, "Starte ihn einmal selbst: ", link(github + "/actions/workflows/hoerverlauf.yml", "Hörverlauf"), " → „Run workflow“. Ein grüner Haken heißt, es läuft."))),
-      h("div", { className: "reihe" }, h("button", { className: "haupttat", onclick: () => { timerAccess = null; draw.einstellungen(); } }, "Fertig"))];
+        h("li", {}, tx("Gibt es die drei schon, ersetz nur SPOTIFY_REFRESH_TOKEN: "), link(github + "/settings/secrets/actions", tx("Alle Secrets")), "."),
+        h("li", {}, tx("Starte ihn einmal selbst: "), link(github + "/actions/workflows/hoerverlauf.yml", tx("Hörverlauf")), tx(" → „Run workflow“. Ein grüner Haken heißt, es läuft.")))),
+      h("div", { className: "reihe" }, h("button", { className: "haupttat", onclick: () => { timerAccess = null; draw.einstellungen(); } }, tx("Fertig")))];
   }
   if (spotify.timerCode) {
-    const secret = h                  ("input", { type: "text", className: "geheim", maxLength: 40, placeholder: "Client secret", "aria-label": "Client secret", autocomplete: "off", spellcheck: false }), go = h("button", { className: "haupttat" }, "Weiter");
-    return [box(head("Spotify hat zugestimmt. Mach innerhalb von zehn Minuten weiter."),
+    const secret = h                  ("input", { type: "text", className: "geheim", maxLength: 40, placeholder: "Client secret", "aria-label": "Client secret", autocomplete: "off", spellcheck: false }), go = h("button", { className: "haupttat" }, tx("Weiter"));
+    return [box(head(tx("Spotify hat zugestimmt. Mach innerhalb von zehn Minuten weiter.")),
       h("ol", { className: "schritte" },
-        h("li", {}, "Öffne deine App im ", link("https://developer.spotify.com/dashboard/" + spotify.client_id, "Spotify-Dashboard"), " und drück auf „View client secret“."),
-        h("li", {}, "Füg es hier ein. Es wird nirgends gespeichert.")),
-      h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, "Prüft …", async () => { const { token } = await api                   ("spotify/timer", { secret: secret.value }); timerAccess = { secret: secret.value.trim(), token }; spotify = await api         ("spotify"); draw.einstellungen(); }); } }, secret, go))];
+        h("li", {}, tx("Öffne deine App im "), link("https://developer.spotify.com/dashboard/" + spotify.client_id, tx("Spotify-Dashboard")), tx(" und drück auf „View client secret“.")),
+        h("li", {}, tx("Füg es hier ein. Es wird nirgends gespeichert."))),
+      h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, tx("Prüft …"), async () => { const { token } = await api                   ("spotify/timer", { secret: secret.value }); timerAccess = { secret: secret.value.trim(), token }; spotify = await api         ("spotify"); draw.einstellungen(); }); } }, secret, go))];
   }
   return spotify.timer
-    ? [box(head("Läuft. GitHub merkt sich jede Stunde, was du gehört hast. Nach 180 Tagen will Spotify eine neue Zustimmung."), h("div", { className: "reihe" }, agree("Zugang erneuern", "still")))]
-    : [box(head("GitHub kann jede Stunde nachsehen, was du gehört hast, auch wenn dein PC und dein Handy aus sind. Sonst kennt die Statistik nur die letzten 50 Songs."), h("div", { className: "reihe" }, agree("Bei Spotify zustimmen", "haupttat")))];
+    ? [box(head(tx("Läuft. GitHub merkt sich jede Stunde, was du gehört hast. Nach 180 Tagen will Spotify eine neue Zustimmung.")), h("div", { className: "reihe" }, agree(tx("Zugang erneuern"), "still")))]
+    : [box(head(tx("GitHub kann jede Stunde nachsehen, was du gehört hast, auch wenn dein PC und dein Handy aus sind. Sonst kennt die Statistik nur die letzten 50 Songs.")), h("div", { className: "reihe" }, agree(tx("Bei Spotify zustimmen"), "haupttat")))];
 }
 function spotifySettings()                {
   const head = (note        ) => h("header", {}, h("h2", {}, "Spotify"), h("p", {}, note));
   if (spotify.connected) {
-    const again = h("button", { className: "haupttat", onclick: () => working(again, "Gleicht ab …", async () => { await syncSpotify(); tell("Abgeglichen."); }) }, "Neu abgleichen");
-    const cut = h("button", { className: "still", onclick: () => working(cut, "Trennt …", async () => { spotify = await api         ("spotify/disconnect", {}); stats = null; draw.einstellungen(); }) }, "Verbindung trennen");
-    return [head(spotify.known ? `Verbunden. ${spotify.known.toLocaleString("de")} Songs, die du schon kennst, werden nicht mehr vorgeschlagen.` : "Verbunden, aber noch nicht abgeglichen."),
-      spotify.top.length ? h("p", { className: "leer" }, "Fließt in deine Vorschläge ein: " + spotify.top.join(", ")) : null , h("div", { className: "reihe" }, again, cut)].filter(Boolean);
+    const again = h("button", { className: "haupttat", onclick: () => working(again, tx("Gleicht ab …"), async () => { await syncSpotify(); tell(tx("Abgeglichen.")); }) }, tx("Neu abgleichen"));
+    const cut = h("button", { className: "still", onclick: () => working(cut, tx("Trennt …"), async () => { spotify = await api         ("spotify/disconnect", {}); stats = null; draw.einstellungen(); }) }, tx("Verbindung trennen"));
+    return [head(spotify.known ? tx("Verbunden. {0} Songs, die du schon kennst, werden nicht mehr vorgeschlagen.", spotify.known.toLocaleString(LANG)) : tx("Verbunden, aber noch nicht abgeglichen.")),
+      spotify.top.length ? h("p", { className: "leer" }, tx("Fließt in deine Vorschläge ein: ") + spotify.top.join(", ")) : null , h("div", { className: "reihe" }, again, cut)].filter(Boolean);
   }
   const id = h                  ("input", { type: "text", maxLength: 40, value: spotify.client_id, placeholder: "Client ID", "aria-label": "Client ID", autocomplete: "off", spellcheck: false });
-  const go = h("button", { className: "haupttat" }, "Verbinden");
-  return [head("Einmal einrichten, dann kennt die App deine Musik und legt Playlists direkt in Spotify an."),
+  const go = h("button", { className: "haupttat" }, tx("Verbinden"));
+  return [head(tx("Einmal einrichten, dann kennt die App deine Musik und legt Playlists direkt in Spotify an.")),
     h("ol", { className: "schritte" },
-      h("li", {}, "Öffne das ", h("a", { href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noopener" }, "Spotify-Dashboard"), ", melde dich an und drück auf „Create app“. Name und Beschreibung sind egal."),
-      h("li", {}, "Trag bei „Redirect URIs“ genau das ein: ", h("code", {}, spotify.redirect), " ", copyButton(spotify.redirect)),
-      h("li", {}, "Kreuz „Web API“ an und speicher."),
-      h("li", {}, "Kopier die „Client ID“ hierher. Das „Client secret“ brauchst du nicht.")),
-    h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, "Öffnet Spotify …", async () => { location.href = (await api                 ("spotify/start", { client_id: id.value })).url; }); } }, id, go)];
+      h("li", {}, tx("Öffne das "), h("a", { href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noopener" }, tx("Spotify-Dashboard")), tx(", melde dich an und drück auf „Create app“. Name und Beschreibung sind egal.")),
+      h("li", {}, tx("Trag bei „Redirect URIs“ genau das ein: "), h("code", {}, spotify.redirect), " ", copyButton(spotify.redirect)),
+      h("li", {}, tx("Kreuz „Web API“ an und speicher.")),
+      h("li", {}, tx("Kopier die „Client ID“ hierher. Das „Client secret“ brauchst du nicht."))),
+    h("form", { onsubmit: (e       ) => { e.preventDefault(); void working(go, tx("Öffnet Spotify …"), async () => { location.href = (await api                 ("spotify/start", { client_id: id.value })).url; }); } }, id, go)];
 }
 
 /* ---------- Statistik ---------- */
@@ -111,9 +112,9 @@ function spotifySettings()                {
                                                                           
                                                         
                                        
-const SPANS                       = { heute: "Heute", tage: "7 Tage", woche: "Diese Woche" };
-const RANGES                        = { short_term: "4 Wochen", medium_term: "6 Monate", long_term: "1 Jahr" };
-const RATINGS                         = { yes: "Ja", bit: "Vielleicht", no: "Nein", skip: "Ohne Wertung" };
+const SPANS                       = { heute: tx("Heute"), tage: tx("7 Tage"), woche: tx("Diese Woche") };
+const RANGES                        = { short_term: tx("4 Wochen"), medium_term: tx("6 Monate"), long_term: tx("1 Jahr") };
+const RATINGS                         = { yes: tx("Ja"), bit: tx("Vielleicht"), no: tx("Nein"), skip: tx("Ohne Wertung") };
 let stats                                                              = null, statsAt = 0, books = false;
 let plays                                                                           = null, playsAt = 0;
 let side                         = "gehoert", heardSpan               = "heute", swipeSpan                 = "heute", day                = null, only                = null;
@@ -121,7 +122,7 @@ let side                         = "gehoert", heardSpan               = "heute",
 const heard = (r       ) => { const f = (l         ) => l.filter((x) => !!x.spoken === books).slice(0, 50); return { artists: f(stats [r].artists), tracks: f(stats [r].tracks) }; };
 const midnight = (t        , plus = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus).getTime(); };
 const startOf = (s      ) => midnight(Date.now(), s === "heute" ? 0 : s === "tage" ? -6 : -((new Date().getDay() + 6) % 7));
-const say2 = (t        , o                            ) => new Date(t).toLocaleString("de", o);
+const say2 = (t        , o                            ) => new Date(t).toLocaleString(LANG, o);
 const clock = (t        ) => say2(t, { hour: "2-digit", minute: "2-digit" });
 const date = (t        ) => say2(t, { weekday: "short", day: "numeric", month: "numeric" });
 function tally   (list     , key                  )                  {
@@ -139,14 +140,14 @@ function pills                  (all                   , now   , pick           
 }
 function upTo   (list     , first        , item                                  , className = "")                {
   const ol = h("ol", { className }, ...list.slice(0, first).map(item));
-  const more = h("button", { className: "still", hidden: list.length <= first, onclick: () => { ol.append(...list.slice(first).map((x, i) => item(x, i + first))); more.remove(); } }, `Alle ${list.length} zeigen`);
+  const more = h("button", { className: "still", hidden: list.length <= first, onclick: () => { ol.append(...list.slice(first).map((x, i) => item(x, i + first))); more.remove(); } }, tx("Alle {0} zeigen", list.length));
   return [ol, more];
 }
 function picture(src               ) { return level() === "extrem" ? null : src ? h("img", { alt: "", loading: "lazy", src }) : h("span", { className: "ohne" }); }
-function rank(title        , list         , older                 = null, empty = "Hier ist noch nichts.")              {
+function rank(title        , list         , older                 = null, empty = tx("Hier ist noch nichts."))              {
   const known = new Set(older?.map((x) => x.id));
-  const item = (x       , i        ) => h("li", {}, h(x.url ? "a" : "span", x.url ? { href: x.url, target: "_blank", rel: "noopener", title: "In Spotify öffnen" } : {}, h("i", {}, String(i + 1)), picture(x.image),
-    h("span", {}, h("b", {}, x.name), x.artists ? h("small", {}, x.artists.join(", ")) : null, older && !known.has(x.id) ? h("small", { className: "neu" }, "neu dabei") : null), x.count ? h("strong", {}, x.count) : null));
+  const item = (x       , i        ) => h("li", {}, h(x.url ? "a" : "span", x.url ? { href: x.url, target: "_blank", rel: "noopener", title: tx("In Spotify öffnen") } : {}, h("i", {}, String(i + 1)), picture(x.image),
+    h("span", {}, h("b", {}, x.name), x.artists ? h("small", {}, x.artists.join(", ")) : null, older && !known.has(x.id) ? h("small", { className: "neu" }, tx("neu dabei")) : null), x.count ? h("strong", {}, x.count) : null));
   return h("div", { className: "rang" }, h("h3", {}, title), ...(list.length ? upTo(list, 10, item) : [h("p", { className: "leer" }, empty)]));
 }
 const numbers = (list                             ) => h("dl", { className: "zahlen" }, ...list.map(([n, what]) => h("div", {}, h("dt", {}, what), h("dd", {}, String(n)))));
@@ -155,39 +156,39 @@ function bars(times          , span      )              {
   const hours = span === "heute", start = startOf(span);
   const cols = Array.from({ length: hours ? 24 : 7 }, (_, i) => {
     const from = hours ? start + i * 36e5 : midnight(start, i), to = hours ? from + 36e5 : midnight(start, i + 1);
-    return { from, n: times.filter((t) => t >= from && t < to).length, label: hours ? (i % 3 ? "" : String(i)) : say2(from, { weekday: "short" }), full: hours ? `${i} bis ${i + 1} Uhr` : date(from) };
+    return { from, n: times.filter((t) => t >= from && t < to).length, label: hours ? (i % 3 ? "" : String(i)) : say2(from, { weekday: "short" }), full: hours ? tx("{0} bis {1} Uhr", i, i + 1) : date(from) };
   });
   const top = Math.max(1, ...cols.map((c) => c.n));
   return h("div", { className: "balken" + (hours ? " stunden" : "") }, ...cols.map((c) => h(hours ? "div" : "button", { title: `${c.full}: ${c.n}`, className: day === c.from ? "an" : "", ...(hours ? {} : { "aria-pressed": String(day === c.from), "aria-label": `${c.full}: ${c.n}`, onclick: () => { day = day === c.from ? null : c.from; draw.gehoert(); } }) },
     h("b", {}, c.n ? String(c.n) : ""), h("i", { style: `height:${c.n ? Math.max(3, c.n / top * 84) : 1}px` }), h("small", {}, c.label))));
 }
 const inSpan = (t        , s      ) => day != null ? t >= day && t < midnight(day, 1) : t >= startOf(s);
-const duration = (ms        ) => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} Min` : `${Math.floor(m / 60)} Std ${m % 60} Min`; };
+const duration = (ms        ) => { const m = Math.round(ms / 6e4); return m < 60 ? tx("{0} Min", m) : tx("{0} Std {1} Min", Math.floor(m / 60), m % 60); };
 
 /** Selbst Mitgezähltes: Heute, 7 Tage, Diese Woche. */
 function counted(span      )                         {
   if (!spotify.history) {
-    const go2 = h("button", { className: "haupttat", onclick: () => working(go2, "Öffnet Spotify …", async () => { location.href = (await api                 ("spotify/start", { client_id: spotify.client_id })).url; }) }, "Hörverlauf erlauben");
-    return [h("p", { className: "hinweis" }, "Damit die App zählen kann, wie oft du was hörst, muss Spotify ihr noch den Hörverlauf freigeben. Dafür meldest du dich einmal neu an, eintragen musst du nichts."), go2];
+    const go2 = h("button", { className: "haupttat", onclick: () => working(go2, tx("Öffnet Spotify …"), async () => { location.href = (await api                 ("spotify/start", { client_id: spotify.client_id })).url; }) }, tx("Hörverlauf erlauben"));
+    return [h("p", { className: "hinweis" }, tx("Damit die App zählen kann, wie oft du was hörst, muss Spotify ihr noch den Hörverlauf freigeben. Dafür meldest du dich einmal neu an, eintragen musst du nichts.")), go2];
   }
   const all = plays .plays.filter((p) => !!p.spoken === books), at = (p      ) => Date.parse(p.at), list = all.filter((p) => inSpan(at(p), span)).reverse();
   const first = plays .plays[0], from = day ?? startOf(span), gap = plays .gaps.some(([, b]) => Date.parse(b) >= from);
-  const notes = [plays .error ? plays .error + "." : "", first && Date.parse(first.at) > from ? `Gezählt wird seit ${date(Date.parse(first.at))}, ${clock(Date.parse(first.at))} Uhr.` : "", gap ? "Es kann etwas fehlen, weil die App länger aus war." : ""].filter(Boolean).join(" ");
+  const notes = [plays .error ? plays .error + "." : "", first && Date.parse(first.at) > from ? tx("Gezählt wird seit {0}, {1} Uhr.", date(Date.parse(first.at)), clock(Date.parse(first.at))) : "", gap ? tx("Es kann etwas fehlen, weil die App länger aus war.") : ""].filter(Boolean).join(" ");
   const songs2 = tally(list, (p) => p.id).map(([, l]) => ({ ...l[0], count: `${l.length}×` }));
   const people = tally(list.flatMap((p) => p.artists.map((name) => ({ name, p }))), (x) => x.name).map(([name, l]) => ({ id: name, name, image: l[0].p.image, count: `${l.length}×` }));
   return [notes ? h("p", { className: "hinweis" }, notes) : null,
-    numbers([[list.length, "Mal gehört"], [songs2.length, books ? "Kapitel" : "verschiedene Songs"], [people.length, books ? "Autoren" : "Künstler"], [duration(list.reduce((n, p) => n + p.ms, 0)), "höchstens, bei ganz gehörten Titeln"]]),
+    numbers([[list.length, tx("Mal gehört")], [songs2.length, books ? tx("Kapitel") : tx("verschiedene Songs")], [people.length, books ? tx("Autoren") : tx("Künstler")], [duration(list.reduce((n, p) => n + p.ms, 0)), tx("höchstens, bei ganz gehörten Titeln")]]),
     bars(all.map(at), span),
-    h("div", { className: "raenge" }, rank(books ? "Autoren" : "Künstler", people), rank(books ? "Kapitel" : "Songs", songs2)),
-    list.length ? h("div", { className: "rang" }, h("h3", {}, "Alles der Reihe nach"), ...upTo(list, 20, (p) => h("li", {}, h("a", { href: p.url ?? "", target: "_blank", rel: "noopener" }, h("time", {}, span === "heute" || day != null ? clock(at(p)) : `${date(at(p))} ${clock(at(p))}`), picture(p.image), h("span", {}, h("b", {}, p.name), h("small", {}, p.artists.join(", "))))), span === "heute" ? "verlauf" : "verlauf lang")) : null];
+    h("div", { className: "raenge" }, rank(books ? tx("Autoren") : tx("Künstler"), people), rank(books ? tx("Kapitel") : "Songs", songs2)),
+    list.length ? h("div", { className: "rang" }, h("h3", {}, tx("Alles der Reihe nach")), ...upTo(list, 20, (p) => h("li", {}, h("a", { href: p.url ?? "", target: "_blank", rel: "noopener" }, h("time", {}, span === "heute" || day != null ? clock(at(p)) : `${date(at(p))} ${clock(at(p))}`), picture(p.image), h("span", {}, h("b", {}, p.name), h("small", {}, p.artists.join(", "))))), span === "heute" ? "verlauf" : "verlauf lang")) : null];
 }
 /** Spotifys eigene Rangliste: 4 Wochen, 6 Monate, 1 Jahr. Ohne Anzahl. */
 function ranked(range       )                {
   const { artists, tracks } = heard(range), older = range === "long_term" ? null : heard("long_term");
-  if (!artists.length && !tracks.length) return [h("p", { className: "hinweis" }, "Für diesen Zeitraum hat Spotify hier nichts.")];
+  if (!artists.length && !tracks.length) return [h("p", { className: "hinweis" }, tx("Für diesen Zeitraum hat Spotify hier nichts."))];
   const who = books ? null : most(tracks.flatMap((t) => t.artists ?? [])), when = books ? null : most(tracks.flatMap((t) => t.year ? [String(Math.floor(t.year / 10) * 10)] : []));
-  const facts = ["Rangliste von Spotify, eine Anzahl gibt es dafür nicht.", who ? `${who[0]} ist mit ${who[1]} Songs am häufigsten vertreten.` : "", when ? `${when[1]} von ${tracks.length} Songs sind aus den ${when[0]}ern.` : ""].filter(Boolean).join(" ");
-  return [h("p", { className: "hinweis" }, facts), h("div", { className: "raenge" }, rank(books ? "Autoren" : "Künstler", artists, older?.artists), rank(books ? "Kapitel" : "Songs", tracks, older?.tracks))];
+  const facts = [tx("Rangliste von Spotify, eine Anzahl gibt es dafür nicht."), who ? tx("{0} ist mit {1} Songs am häufigsten vertreten.", who[0], who[1]) : "", when ? tx("{0} von {1} Songs sind aus den {2}ern.", when[1], tracks.length, when[0]) : ""].filter(Boolean).join(" ");
+  return [h("p", { className: "hinweis" }, facts), h("div", { className: "raenge" }, rank(books ? tx("Autoren") : tx("Künstler"), artists, older?.artists), rank(books ? tx("Kapitel") : "Songs", tracks, older?.tracks))];
 }
 function swipes()                         {
   const span = swipeSpan, list = data.votes.filter((v) => span === "alles" || inSpan(v.at ?? 0, span)).reverse();
@@ -196,26 +197,26 @@ function swipes()                         {
   const people = tally(list.filter((v) => v.rating !== "skip"), (v) => v.track.artist);
   const show = ([name, l]                  , count        )        => ({ id: name, name, image: small(l[0].track.cover), count });
   const liked = people.filter(([, l]) => good(l)).sort((a, b) => good(b[1]) - good(a[1]) || a[1].length - b[1].length).map((p) => show(p, share(p[1])));
-  const nope = people.filter(([, l]) => n("no", l) > good(l)).sort((a, b) => n("no", b[1]) - n("no", a[1])).map((p) => show(p, `${n("no", p[1])}× Nein`));
+  const nope = people.filter(([, l]) => n("no", l) > good(l)).sort((a, b) => n("no", b[1]) - n("no", a[1])).map((p) => show(p, tx("{0}× Nein", n("no", p[1]))));
   const cats = tally(list.filter((v) => v.cat && v.rating !== "skip"), (v) => v.cat );
   const shown = only ? list.filter((v) => v.rating === only) : list;
   const time = (v      ) => !v.at ? "" : v.at === midnight(v.at) ? (span === "heute" ? "" : date(v.at)) : span === "heute" ? clock(v.at) : `${date(v.at)} ${clock(v.at)}`;
-  const filter = pills({ alle: "Alle", ...RATINGS }                                   , only ?? "alle", (k) => { only = k === "alle" ? null : k; draw.gehoert(); });
-  return [numbers([[list.length, "gewischt"], [n("yes"), "Ja"], [n("bit"), "Vielleicht"], [n("no"), "Nein"], [n("skip"), "ohne Wertung"], [rated(list) ? Math.round(good(list) / rated(list) * 100) + " %" : "–", "Treffer (Ja oder Vielleicht)"]]),
+  const filter = pills({ alle: tx("Alle"), ...RATINGS }                                   , only ?? "alle", (k) => { only = k === "alle" ? null : k; draw.gehoert(); });
+  return [numbers([[list.length, tx("gewischt")], [n("yes"), tx("Ja")], [n("bit"), tx("Vielleicht")], [n("no"), tx("Nein")], [n("skip"), tx("ohne Wertung")], [rated(list) ? Math.round(good(list) / rated(list) * 100) + " %" : "–", tx("Treffer (Ja oder Vielleicht)")]]),
     span === "alles" ? null : bars(data.votes.flatMap((v) => v.at && !(span === "heute" && v.at === midnight(v.at)) ? [v.at] : []), span),
-    span === "heute" && list.some((v) => v.at === midnight(v.at )) ? h("p", { className: "hinweis" }, `${list.filter((v) => v.at === midnight(v.at )).length} Songs von heute haben keine Uhrzeit und fehlen deshalb in den Balken.`) : null,
-    h("div", { className: "raenge" }, rank("Kommt gut an", liked, null, "Noch kein Ja oder Vielleicht."), rank("Eher nicht deins", nope, null, "Noch kein klares Nein.")),
-    cats.length ? h("div", { className: "rang" }, h("h3", {}, "Treffer je Rubrik"), numbers(cats.map(([c, l]) => [share(l), CATS[c] ?? "Selbst gewählt"]))) : null,
-    h("div", { className: "rang" }, h("h3", {}, "Alles, was du gewischt hast"), filter, ...(shown.length ? upTo(shown, 20, (v) => h("li", {}, h("span", {}, h("time", {}, time(v)), picture(small(v.track.cover)), h("span", {}, h("b", {}, v.track.title), h("small", {}, v.track.artist)), h("strong", { className: "w-" + v.rating }, RATINGS[v.rating]))), span === "heute" ? "verlauf" : "verlauf lang") : [h("p", { className: "leer" }, "Hier ist nichts.")]))];
+    span === "heute" && list.some((v) => v.at === midnight(v.at )) ? h("p", { className: "hinweis" }, tx("{0} Songs von heute haben keine Uhrzeit und fehlen deshalb in den Balken.", list.filter((v) => v.at === midnight(v.at )).length)) : null,
+    h("div", { className: "raenge" }, rank(tx("Kommt gut an"), liked, null, tx("Noch kein Ja oder Vielleicht.")), rank(tx("Eher nicht deins"), nope, null, tx("Noch kein klares Nein."))),
+    cats.length ? h("div", { className: "rang" }, h("h3", {}, tx("Treffer je Rubrik")), numbers(cats.map(([c, l]) => [share(l), CATS[c] ?? tx("Selbst gewählt")]))) : null,
+    h("div", { className: "rang" }, h("h3", {}, tx("Alles, was du gewischt hast")), filter, ...(shown.length ? upTo(shown, 20, (v) => h("li", {}, h("span", {}, h("time", {}, time(v)), picture(small(v.track.cover)), h("span", {}, h("b", {}, v.track.title), h("small", {}, v.track.artist)), h("strong", { className: "w-" + v.rating }, RATINGS[v.rating]))), span === "heute" ? "verlauf" : "verlauf lang") : [h("p", { className: "leer" }, tx("Hier ist nichts."))]))];
 }
 const small = (cover        ) => cover.replace("1000x1000", "250x250");
 
 /* ---------- Leistung ---------- */
 const LEVELS                                  = {
-  voll: ["Volle Leistung", "Ringe um die Platte schlagen mit dem Bass aus."],
-  mittel: ["Ausgewogen", "Die Platte dreht sich, die Farbe wechselt weich. Keine Bass-Ringe."],
-  sparen: ["Sparsam", "Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben."],
-  extrem: ["Extrem sparen", "Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text."],
+  voll: [tx("Volle Leistung"), tx("Ringe um die Platte schlagen mit dem Bass aus.")],
+  mittel: [tx("Ausgewogen"), tx("Die Platte dreht sich, die Farbe wechselt weich. Keine Bass-Ringe.")],
+  sparen: [tx("Sparsam"), tx("Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben.")],
+  extrem: [tx("Extrem sparen"), tx("Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text.")],
 };
 const prefs = { ask: true, intro: false, wish: { genres: [], artists: [] }        , level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
 if (matchMedia("(pointer: coarse)").matches) prefs.volume = 1; // Handys haben eigene Lautstärketasten
@@ -267,7 +268,7 @@ function play(id        , url        ) {
 }
 /** Die Links zu den Hörproben laufen nach einer Weile ab, dann einen frischen holen. */
 async function playFresh(id        ) {
-  try { const { url } = await api                 ("preview", { id }); if (!url) throw new Error("Für diesen Song gibt es gerade keine Hörprobe"); play(id, url); } catch (e) { complain(e); }
+  try { const { url } = await api                 ("preview", { id }); if (!url) throw new Error(tx("Für diesen Song gibt es gerade keine Hörprobe")); play(id, url); } catch (e) { complain(e); }
 }
 audio.onerror = () => { if (playing != null && retried !== playing) { retried = playing; void playFresh(playing); } };
 let running = false, pulse = 0, last = 0, quiet = 0, loud = 0;
@@ -403,7 +404,7 @@ const TONEARM = `<svg class="lager" viewBox="0 0 200 200"><circle cx="100" cy="1
 <path d="M99 836h42l5 118q0 8-8 8h-36q-8 0-8-8z" fill="#17161a"/><rect x="104" y="852" width="32" height="4" rx="2" fill="#fff" opacity=".35"/><rect class="nadel" x="106" y="938" width="28" height="13" rx="3"/></svg></div><div class="strich"><i></i></div>`;
 
 /* ---------- Entdecken ---------- */
-const CATS                         = { foryou: "Passt zu dir", new: "Neu", charts: "Charts", hidden: "Weniger bekannt", wildcard: "Wildcard" };
+const CATS                         = { foryou: tx("Passt zu dir"), new: tx("Neu"), charts: "Charts", hidden: tx("Weniger bekannt"), wildcard: "Wildcard" };
 const CSS_NAME                         = { yes: "ja", bit: "vielleicht", no: "nein", skip: "ohne" };
 let view       = "entdecken", cat = "foryou", target                = null, queue          = [];
 let busy = false, started = false, generation = 0, loading                       = null, card                     = null;
@@ -413,11 +414,11 @@ const sleeve = h                  ("img", { className: "cover", alt: "", draggab
 deck.insertAdjacentHTML("beforeend", ARM);
 deck.insertAdjacentHTML("beforeend", TONEARM);
 const act = (r        , label        , key        ) => h("button", { className: CSS_NAME[r], onclick: () => decide(r) }, h("span", {}, label), h("kbd", {}, key));
-const pauseButton = h("button", { className: "pause", onclick: toggle, "aria-label": "Abspielen" });
-const volume = h("input", { type: "range", className: "fader", min: 0, max: 1, step: 0.01, value: prefs.volume, "aria-label": "Lautstärke", title: "Lautstärke", oninput: (e     ) => setVolume(Number(e.target.value)), onchange: keep });
-const stage = h("div", { className: "buehne" }, act("bit", "Vielleicht", "W"), h("div", { className: "stand" }, h("div", { className: "tisch" }, sleeve, h("div", { className: "geraet" }, deck, pauseButton, volume))),
-  act("no", "Nein", "A"), text, act("yes", "Ja", "D"),
-  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, "Zurück", h("kbd", {}, "Z")), h("button", { onclick: openInSpotify }, "In Spotify", h("kbd", {}, "O")), h("button", { className: "ohne-wertung", onclick: () => decide("skip") }, "Ohne Wertung", h("kbd", {}, "S"))));
+const pauseButton = h("button", { className: "pause", onclick: toggle, "aria-label": tx("Abspielen") });
+const volume = h("input", { type: "range", className: "fader", min: 0, max: 1, step: 0.01, value: prefs.volume, "aria-label": tx("Lautstärke"), title: tx("Lautstärke"), oninput: (e     ) => setVolume(Number(e.target.value)), onchange: keep });
+const stage = h("div", { className: "buehne" }, act("bit", tx("Vielleicht"), "W"), h("div", { className: "stand" }, h("div", { className: "tisch" }, sleeve, h("div", { className: "geraet" }, deck, pauseButton, volume))),
+  act("no", tx("Nein"), "A"), text, act("yes", tx("Ja"), "D"),
+  h("div", { className: "werkzeug" }, h("button", { onclick: undo }, tx("Zurück"), h("kbd", {}, "Z")), h("button", { onclick: openInSpotify }, tx("In Spotify"), h("kbd", {}, "O")), h("button", { className: "ohne-wertung", onclick: () => decide("skip") }, tx("Ohne Wertung"), h("kbd", {}, "S"))));
 
 function drawContext() {
   const now = target ?? (prefs.ask ? "frage" : "frei"), option = (value                 , label        ) => h("option", { value, selected: value === now }, label);
@@ -425,13 +426,13 @@ function drawContext() {
     const v = choice.value;
     if (v === "frage" || v === "frei") { prefs.ask = v === "frage"; keep(); aim(null); drawContext(); } else aim(Number(v));
     choice.blur(); // sonst verstellen A, W, S und D die Auswahl
-  } }, option("frage", "immer fragen"), option("frei", "nur Gewischt"),
-    ...(data.playlists.length ? [h("optgroup", { label: "Nur dafür wischen, Vorschläge passend dazu" }, ...data.playlists.map((p) => option(p.id, `${p.name} (${p.songs.length})`)))] : []));
+  } }, option("frage", tx("immer fragen")), option("frei", tx("nur Gewischt")),
+    ...(data.playlists.length ? [h("optgroup", { label: tx("Nur dafür wischen, Vorschläge passend dazu") }, ...data.playlists.map((p) => option(p.id, `${p.name} (${p.songs.length})`)))] : []));
   const own = wishName(), kind = h                   ("select", { onchange: () => { if (kind.value === "choose") { kind.value = cat; return void chooser(); } cat = kind.value; restart(); } },
-    ...Object.entries(CATS).map(([k, label]) => h("option", { value: k, selected: k === cat }, label)), own ? h("option", { value: "wish", selected: cat === "wish" }, own) : null, h("option", { value: "choose" }, "Selbst auswählen …"));
-  context.replaceChildren(h("label", { className: "nur-handy" }, h("span", {}, "Vorschläge"), kind), h("label", {}, h("span", {}, "Ja kommt in"), choice));
+    ...Object.entries(CATS).map(([k, label]) => h("option", { value: k, selected: k === cat }, label)), own ? h("option", { value: "wish", selected: cat === "wish" }, own) : null, h("option", { value: "choose" }, tx("Selbst auswählen …")));
+  context.replaceChildren(h("label", { className: "nur-handy" }, h("span", {}, tx("Vorschläge")), kind), h("label", {}, h("span", {}, tx("Ja kommt in")), choice));
   cats.replaceChildren(...Object.entries(CATS).map(([k, label]) => h("button", { className: k === cat ? "an" : "", "aria-pressed": k === cat, onclick: () => { cat = k; restart(); } }, label)),
-    h("button", { className: cat === "wish" ? "an" : "", "aria-pressed": cat === "wish", onclick: chooser }, cat === "wish" ? own : "Selbst auswählen"));
+    h("button", { className: cat === "wish" ? "an" : "", "aria-pressed": cat === "wish", onclick: chooser }, cat === "wish" ? own : tx("Selbst auswählen")));
 }
 function aim(id               ) { if (target !== id) { target = id; if (id != null && cat !== "wish") cat = "foryou"; restart(); } }
 /** Kategorie oder Ziel gewechselt: alte Vorschläge verwerfen. */
@@ -462,15 +463,15 @@ function say(title        , detail = "", retry = false) {
   if (playing != null) { audio.pause(); playing = null; status(); }
   text.replaceChildren(h("h1", {}, title));
   if (detail) text.append(h("p", { className: "grund" }, detail));
-  if (retry) text.append(h("button", { className: "nochmal", onclick: () => restart() }, "Nochmal versuchen"));
+  if (retry) text.append(h("button", { className: "nochmal", onclick: () => restart() }, tx("Nochmal versuchen")));
 }
 async function show(autoplay         ) {
   const mine = generation;
   if (!queue.length) {
-    say("Suche Songs …");
-    try { await fill(); } catch (e) { if (mine === generation) say("Das hat nicht geklappt", (e         ).message, true); return; }
+    say(tx("Suche Songs …"));
+    try { await fill(); } catch (e) { if (mine === generation) say(tx("Das hat nicht geklappt"), (e         ).message, true); return; }
     if (mine !== generation) return;
-    if (!queue.length) return say("Hier ist gerade nichts Neues", "Probier eine andere Kategorie.", true);
+    if (!queue.length) return say(tx("Hier ist gerade nichts Neues"), tx("Probier eine andere Kategorie."), true);
   }
   const t = queue[0];
   card?.remove();
@@ -524,14 +525,14 @@ function openPick() {
   const t = queue[0];
   if (!t || !card || busy || view !== "entdecken") return;
   const slots         = data.playlists.map((p) => ({ id: p.id, name: p.name, detail: songs(p.songs.length), cover: p.songs[0]?.track.cover }));
-  if (t.genre && !data.playlists.some((p) => p.name.toLowerCase() === t.genre .toLowerCase())) slots.push({ id: null, name: t.genre, detail: "Neue Playlist", fresh: true });
-  slots.push({ id: null, name: "Nur Gewischt", detail: "später einsortieren" });
+  if (t.genre && !data.playlists.some((p) => p.name.toLowerCase() === t.genre .toLowerCase())) slots.push({ id: null, name: t.genre, detail: tx("Neue Playlist"), fresh: true });
+  slots.push({ id: null, name: tx("Nur Gewischt"), detail: tx("später einsortieren") });
   const score = data.playlists.map((p) => fits(p, t)), best = Math.max(0, ...score);
-  const box = h("div", { className: "kiste", role: "dialog", "aria-label": "Playlist wählen" }, h("h2", {}, "Wohin damit?"),
+  const box = h("div", { className: "kiste", role: "dialog", "aria-label": tx("Playlist wählen") }, h("h2", {}, tx("Wohin damit?")),
     h("div", { className: "faecher" }, ...slots.map((s, i) => h("button", { onclick: () => void choose(i), onpointermove: () => mark(i) },
       h("span", { className: "huelle" }, s.cover ? h("img", { src: small(s.cover), alt: "" }) : h("i", {}, s.fresh ? "+" : "")), h("span", {}, h("b", {}, s.name), h("small", {}, s.detail)), h("kbd", {}, i < 9 ? String(i + 1) : "")))),
-    h("p", {}, h("kbd", {}, "W"), h("kbd", {}, "S"), " wählen ", h("kbd", {}, "D"), " ablegen ", h("kbd", {}, "A"), " doch nicht"),
-    h("button", { className: "abbruch", onclick: closePick }, "Doch nicht"));
+    h("p", {}, h("kbd", {}, "W"), h("kbd", {}, "S"), tx(" wählen "), h("kbd", {}, "D"), tx(" ablegen "), h("kbd", {}, "A"), tx(" doch nicht")),
+    h("button", { className: "abbruch", onclick: closePick }, tx("Doch nicht")));
   pick = { box, slots, at: 0 };
   card.dataset.wartet = "";
   stage.append(box);
@@ -580,7 +581,7 @@ async function vote(rating        , list = target, way = CSS_NAME[rating]) {
   busy = true;
   started = true;
   try { data = await api      ("vote", { track: t, rating, ...(list != null && { list }), ...(target == null && { cat }) }); }
-  catch (e) { complain(new Error("Nicht gespeichert: " + (e         ).message)); busy = false; return; }
+  catch (e) { complain(new Error(tx("Nicht gespeichert: ") + (e         ).message)); busy = false; return; }
   const old = card;
   old.dataset.weg = way;
   stage.dataset.treffer = CSS_NAME[rating];
@@ -605,7 +606,7 @@ async function undo() {
       const list = !r.cat && data.playlists.some((p) => p.id === r.list) ? r.list : null; // mit Rubrik: frei gewischt, danach einsortiert
       if (list !== target) { target = list; restart([r.track]); } else { queue.unshift(r.track); drawContext(); void show(true); }
     }
-  } catch (e) { complain(new Error("Zurück ging nicht: " + (e         ).message)); }
+  } catch (e) { complain(new Error(tx("Zurück ging nicht: ") + (e         ).message)); }
   busy = false;
 }
 function toggle() {
@@ -616,8 +617,8 @@ function toggle() {
 function status() {
   const on = !audio.paused && playing != null, here = on && playing === queue[0]?.id;
   body.classList.toggle("spielt", here);
-  pauseButton.setAttribute("aria-label", here ? "Pause" : "Abspielen");
-  document.querySelectorAll             ("[data-play]").forEach((b) => (b.textContent = on && b.dataset.play === String(playing) ? "Stopp" : "Anhören"));
+  pauseButton.setAttribute("aria-label", here ? "Pause" : tx("Abspielen"));
+  document.querySelectorAll             ("[data-play]").forEach((b) => (b.textContent = on && b.dataset.play === String(playing) ? tx("Stopp") : tx("Anhören")));
   if (on) startPulse();
 }
 audio.onplay = audio.onpause = audio.onended = status;
@@ -639,7 +640,7 @@ let open                = null;
 const row = (t       , note        , box                    , ...more               ) => h(box ? "label" : "div", { className: "zeile" }, box,
   level() === "extrem" ? null : h("img", { loading: "lazy", alt: "", src: t.cover.replace("1000x1000", "120x120") }),
   h("span", { className: "name" }, h("b", {}, t.title), h("small", {}, t.artist)), note ? h("em", {}, note) : null,
-  h("button", { type: "button", "data-play": t.id, onclick: (e       ) => { e.preventDefault(); if (playing === t.id && !audio.paused) audio.pause(); else void playFresh(t.id); } }, "Anhören"), ...more);
+  h("button", { type: "button", "data-play": t.id, onclick: (e       ) => { e.preventDefault(); if (playing === t.id && !audio.paused) audio.pause(); else void playFresh(t.id); } }, tx("Anhören")), ...more);
 const songs = (n        ) => (n === 1 ? "1 Song" : `${n} Songs`);
 
 const draw                           = {
@@ -647,92 +648,93 @@ const draw                           = {
   gewischt() {
     const list = swiped(), ids = new Set(list.map((v) => v.track.id));
     for (const id of picked) if (!ids.has(id)) picked.delete(id);
-    if (!list.length) return views.gewischt.replaceChildren(h("header", {}, h("h2", {}, "Gewischt")), h("p", { className: "leer" }, "Noch leer. Was du beim freien Wischen mit Ja oder Vielleicht bewertest, landet hier."));
+    if (!list.length) return views.gewischt.replaceChildren(h("header", {}, h("h2", {}, tx("Gewischt"))), h("p", { className: "leer" }, tx("Noch leer. Was du beim freien Wischen mit Ja oder Vielleicht bewertest, landet hier.")));
     const chosen = () => list.filter((v) => picked.has(v.track.id)).map((v) => v.track.id);
     const send = async (what        , id         ) => { if (await change("playlist", { ...what, songs: chosen() })) { picked.clear(); open = id ?? data.playlists[data.playlists.length - 1].id; go("playlists"); } };
-    const name = h                  ("input", { type: "text", maxLength: 80, placeholder: "Name der neuen Playlist", "aria-label": "Name der neuen Playlist" });
+    const name = h                  ("input", { type: "text", maxLength: 80, placeholder: tx("Name der neuen Playlist"), "aria-label": tx("Name der neuen Playlist") });
     const count = h("strong"), all = h("button", { type: "button", onclick: () => { if (picked.size === list.length) picked.clear(); else list.forEach((v) => picked.add(v.track.id)); draw.gewischt(); } });
     const bar = h("form", { className: "auswahl", onsubmit: (e       ) => { e.preventDefault(); const n = name.value.trim(); if (!n) return name.focus(); void send({ do: "create", name: n }); } },
-      count, name, h("button", { className: "haupttat" }, "Playlist erstellen"), ...data.playlists.map((p) => h("button", { type: "button", onclick: () => send({ do: "add", id: p.id }, p.id) }, "Zu " + p.name)));
-    const refresh = () => { bar.classList.toggle("da", picked.size > 0); count.textContent = `${picked.size} ausgewählt`; all.textContent = picked.size === list.length ? "Keine auswählen" : "Alle auswählen"; };
-    views.gewischt.replaceChildren(h("header", {}, h("h2", {}, "Gewischt"), h("p", {}, `${songs(list.length)}. Hak an, was zusammengehört.`), all),
+      count, name, h("button", { className: "haupttat" }, tx("Playlist erstellen")), ...data.playlists.map((p) => h("button", { type: "button", onclick: () => send({ do: "add", id: p.id }, p.id) }, tx("Zu ") + p.name)));
+    const refresh = () => { bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
+    views.gewischt.replaceChildren(h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), all),
       h("div", { className: "liste" }, ...list.map(({ track: t, rating }) => {
         const where = data.playlists.filter((p) => p.songs.some((s) => s.track.id === t.id)).map((p) => "in " + p.name);
-        return row(t, [rating === "bit" ? "vielleicht" : "", ...where].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
+        return row(t, [rating === "bit" ? tx("vielleicht") : "", ...where].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
       })), bar);
     refresh();
     status();
   },
   gehoert() {
     const v = views.gehoert, old = v.querySelector(".blatt")?.scrollTop ?? 0, own = heardSpan in SPANS;
-    const sides = pills({ gehoert: "Gehört", geswipet: "Gewischt" }, side, (k) => { side = k; day = null; draw.gehoert(); });
+    const sides = pills({ gehoert: tx("Gehört"), geswipet: tx("Gewischt") }, side, (k) => { side = k; day = null; draw.gehoert(); });
     const show = (tabs                    , ...body                        ) => {
       const sheet = h("div", { className: "blatt" }, ...body);
-      v.replaceChildren(...[h("header", {}, h("h2", {}, "Statistik"), sides), tabs && h("div", { className: "leiste" }, tabs, swap), sheet].filter((x)                   => !!x));
+      v.replaceChildren(...[h("header", {}, h("h2", {}, tx("Statistik")), sides), tabs && h("div", { className: "leiste" }, tabs, swap), sheet].filter((x)                   => !!x));
       sheet.scrollTop = old;
     };
-    const swap = h("button", { hidden: side !== "gehoert" || (own ? !spotify.history : !spotify.connected), className: "still", onclick: () => { books = !books; draw.gehoert(); } }, books ? "Musik zeigen" : "Hörbücher zeigen");
-    if (side === "geswipet") return show(pills({ ...SPANS, alles: "Alles" }, swipeSpan, (k) => { swipeSpan = k; day = null; draw.gehoert(); }), ...swipes());
-    if (!spotify.connected && !spotify.history) return show(null, h("p", { className: "hinweis" }, "Hier siehst du, was du in Spotify hörst."), h("button", { className: "haupttat", onclick: () => go("einstellungen") }, "Mit Spotify verbinden"));
+    const swap = h("button", { hidden: side !== "gehoert" || (own ? !spotify.history : !spotify.connected), className: "still", onclick: () => { books = !books; draw.gehoert(); } }, books ? tx("Musik zeigen") : tx("Hörbücher zeigen"));
+    if (side === "geswipet") return show(pills({ ...SPANS, alles: tx("Alles") }, swipeSpan, (k) => { swipeSpan = k; day = null; draw.gehoert(); }), ...swipes());
+    if (!spotify.connected && !spotify.history) return show(null, h("p", { className: "hinweis" }, tx("Hier siehst du, was du in Spotify hörst.")), h("button", { className: "haupttat", onclick: () => go("einstellungen") }, tx("Mit Spotify verbinden")));
     const tabs = pills({ ...SPANS, ...RANGES }, heardSpan, (k) => { heardSpan = k; day = null; draw.gehoert(); });
     const load = async (job                     , text        ) => {
       show(tabs, h("p", { className: "hinweis" }, text));
       const was = heardSpan;
       const still = () => view === "gehoert" && side === "gehoert" && heardSpan === was;
       try { await job(); if (still()) draw.gehoert(); }
-      catch (e) { if (still()) show(tabs, h("p", { className: "hinweis" }, (e         ).message), h("button", { className: "haupttat", onclick: () => draw.gehoert() }, "Nochmal versuchen")); }
+      catch (e) { if (still()) show(tabs, h("p", { className: "hinweis" }, (e         ).message), h("button", { className: "haupttat", onclick: () => draw.gehoert() }, tx("Nochmal versuchen"))); }
     };
     if (own) {
-      if (spotify.history && (!plays || Date.now() - playsAt > 9e4)) return void load(async () => { plays = await api("spotify/plays"); playsAt = Date.now(); }, "Fragt Spotify …");
+      if (spotify.history && (!plays || Date.now() - playsAt > 9e4)) return void load(async () => { plays = await api("spotify/plays"); playsAt = Date.now(); }, tx("Fragt Spotify …"));
       return show(tabs, ...counted(heardSpan        ));
     }
-    if (!spotify.connected) return show(tabs, h("p", { className: "hinweis" }, "Für diese Ranglisten muss Spotify auf diesem Gerät verbunden sein."), h("button", { className: "haupttat", onclick: () => go("einstellungen") }, "Mit Spotify verbinden"));
-    if (!stats || Date.now() - statsAt > 36e5) return void load(async () => { stats = await api("spotify/stats"); statsAt = Date.now(); }, "Fragt Spotify und sortiert Hörbücher aus. Beim ersten Mal dauert das etwas …");
+    if (!spotify.connected) return show(tabs, h("p", { className: "hinweis" }, tx("Für diese Ranglisten muss Spotify auf diesem Gerät verbunden sein.")), h("button", { className: "haupttat", onclick: () => go("einstellungen") }, tx("Mit Spotify verbinden")));
+    if (!stats || Date.now() - statsAt > 36e5) return void load(async () => { stats = await api("spotify/stats"); statsAt = Date.now(); }, tx("Fragt Spotify und sortiert Hörbücher aus. Beim ersten Mal dauert das etwas …"));
     show(tabs, ...ranked(heardSpan         ));
   },
   playlists() {
     const v = views.playlists, p = data.playlists.find((x) => x.id === open);
     v.classList.toggle("offen", !!p);
-    if (!p) return v.replaceChildren(h("header", {}, h("h2", {}, "Playlists"), h("p", {}, "Neue Playlists baust du aus deinen gewischten Songs.")),
+    if (!p) return v.replaceChildren(h("header", {}, h("h2", {}, "Playlists"), h("p", {}, tx("Neue Playlists baust du aus deinen gewischten Songs."))),
       h("div", { className: "kacheln" }, ...data.playlists.map((x) => h("button", { className: "kachel", onclick: () => { open = x.id; draw.playlists(); } },
         level() === "extrem" ? null : h("span", { className: "stapel" }, ...x.songs.slice(0, 4).map((s) => h("img", { alt: "", src: s.track.cover.replace("1000x1000", "250x250") }))), h("b", {}, x.name), h("small", {}, songs(x.songs.length))))));
     const edit = async (what        ) => { if (await change("playlist", { id: p.id, ...what })) draw.playlists(); };
     const title = h("h2", {}, p.name);
     const rename = h("button", { onclick: () => {
-      const f = h                  ("input", { type: "text", maxLength: 80, value: p.name, "aria-label": "Name der Playlist" });
-      const form = h("form", { onsubmit: (e       ) => { e.preventDefault(); void edit({ do: "rename", name: f.value }); } }, f, h("button", { className: "haupttat" }, "Speichern"));
+      const f = h                  ("input", { type: "text", maxLength: 80, value: p.name, "aria-label": tx("Name der Playlist") });
+      const form = h("form", { onsubmit: (e       ) => { e.preventDefault(); void edit({ do: "rename", name: f.value }); } }, f, h("button", { className: "haupttat" }, tx("Speichern")));
       title.replaceWith(form); rename.remove(); f.select();
-    } }, "Umbenennen");
-    const send = spotify.connected && p.songs.length ? h("button", { onclick: () => working(send , "Überträgt …", async () => {
+    } }, tx("Umbenennen"));
+    const send = spotify.connected && p.songs.length ? h("button", { onclick: () => working(send , tx("Überträgt …"), async () => {
       const r = await api                                                        ("spotify/export", { id: p.id });
       spotify = await api         ("spotify");
       draw.playlists();
-      tell((r.created ? `„${p.name}“ ist jetzt in Spotify, mit ${songs(r.added)}.` : r.added ? `${songs(r.added)} in Spotify ergänzt.` : "In Spotify ist schon alles drin.") + (r.missing.length ? ` Nicht gefunden: ${r.missing.join(", ")}.` : ""));
-    }) }, spotify.lists[p.id] ? "In Spotify ergänzen" : "In Spotify anlegen") : null;
+      tell((r.created ? tx("„{0}“ ist jetzt in Spotify, mit {1}.", p.name, songs(r.added)) : r.added ? tx("{0} in Spotify ergänzt.", songs(r.added)) : tx("In Spotify ist schon alles drin.")) + (r.missing.length ? tx(" Nicht gefunden: {0}.", r.missing.join(", ")) : ""));
+    }) }, spotify.lists[p.id] ? tx("In Spotify ergänzen") : tx("In Spotify anlegen")) : null;
     const remove = h("button", { className: "loeschen", onclick: () => {
-      if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = `„${p.name}“ mit ${songs(p.songs.length)} wirklich löschen? Nochmal drücken.`; return; }
+      if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = tx("„{0}“ mit {1} wirklich löschen? Nochmal drücken.", p.name, songs(p.songs.length)); return; }
       open = null;
       if (target === p.id) aim(null);
       void edit({ do: "delete" });
-    } }, "Playlist löschen");
-    v.replaceChildren(h("header", {}, h("button", { onclick: () => { open = null; draw.playlists(); } }, "Alle Playlists"), title, h("p", {}, songs(p.songs.length)), rename, send,
-      p.songs.length ? h("button", { className: "haupttat", onclick: () => { aim(p.id); go("entdecken"); } }, "Songs dafür suchen") : null),
-      h("div", { className: "liste" }, ...p.songs.map((s) => row(s.track, s.weight < 1 ? "vielleicht" : "", null, h("button", { onclick: () => edit({ do: "remove", songs: [s.track.id] }) }, "Entfernen"))), remove));
+    } }, tx("Playlist löschen"));
+    v.replaceChildren(h("header", {}, h("button", { onclick: () => { open = null; draw.playlists(); } }, tx("Alle Playlists")), title, h("p", {}, songs(p.songs.length)), rename, send,
+      p.songs.length ? h("button", { className: "haupttat", onclick: () => { aim(p.id); go("entdecken"); } }, tx("Songs dafür suchen")) : null),
+      h("div", { className: "liste" }, ...p.songs.map((s) => row(s.track, s.weight < 1 ? tx("vielleicht") : "", null, h("button", { onclick: () => edit({ do: "remove", songs: [s.track.id] }) }, tx("Entfernen")))), remove));
     status();
   },
   einstellungen() {
-    const v = views.einstellungen, f = h                  ("input", { type: "text", maxLength: 80, placeholder: "Künstler eingeben", "aria-label": "Künstler sperren" });
+    const v = views.einstellungen, f = h                  ("input", { type: "text", maxLength: 80, placeholder: tx("Künstler eingeben"), "aria-label": tx("Künstler sperren") });
     const toggleBox = (key               , title        , detail        ) => h("label", { className: "schalter" }, h("input", { type: "checkbox", checked: prefs[key], onchange: (e     ) => { prefs[key] = e.target.checked; applyPrefs(); draw.einstellungen(); } }), h("span", {}, h("b", {}, title), h("small", {}, detail)));
     const block = async (name        , on         ) => { if (await change("block", { name, on })) { restart(queue.slice(0, 1).filter((t) => !on || !t.artist.toLowerCase().includes(name.toLowerCase()))); draw.einstellungen(); if (on) views.einstellungen.querySelector                  ("input[type=text]") .focus(); } };
-    v.replaceChildren(...[h("header", {}, h("h2", {}, "Leistung"), h("p", {}, low && prefs.auto ? "Akku ist niedrig, gerade läuft Sparsam." : "")),
+    v.replaceChildren(...[h("header", {}, h("h2", {}, tx("Leistung")), h("p", {}, low && prefs.auto ? tx("Akku ist niedrig, gerade läuft Sparsam.") : "")),
       h("div", { className: "stufen" }, ...(Object.keys(LEVELS)           ).map((k) => h("label", {}, h("input", { type: "radio", name: "leistung", checked: prefs.level === k, onchange: () => { prefs.level = k; applyPrefs(); } }), h("span", {}, h("b", {}, LEVELS[k][0]), h("small", {}, LEVELS[k][1]))))),
-      toggleBox("bw", "Schwarz-Weiß", "Lässt sich mit jeder Stufe kombinieren."),
-      battery ? toggleBox("auto", "Bei wenig Akku automatisch sparen", "Ab 20 Prozent ohne Ladekabel schaltet die App auf Sparsam.") : null,
+      toggleBox("bw", tx("Schwarz-Weiß"), tx("Lässt sich mit jeder Stufe kombinieren.")),
+      battery ? toggleBox("auto", tx("Bei wenig Akku automatisch sparen"), tx("Ab 20 Prozent ohne Ladekabel schaltet die App auf Sparsam.")) : null,
+      h("header", {}, h("h2", {}, "Sprache / Language")), languagePicker(),
       ...spotifySettings(),
       ...timerSettings(),
-      h("header", {}, h("h2", {}, "Gesperrte Künstler"), h("p", {}, "Diese Künstler werden dir nie vorgeschlagen.")),
-      h("form", { onsubmit: (e       ) => { e.preventDefault(); if (f.value.trim()) void block(f.value.trim(), true); } }, f, h("button", { className: "haupttat" }, "Sperren")),
-      data.blocked.length ? h("ul", {}, ...data.blocked.map((n) => h("li", {}, h("b", {}, n), h("button", { onclick: () => block(n, false) }, "Freigeben")))) : h("p", { className: "leer" }, "Gerade ist niemand gesperrt."),
+      h("header", {}, h("h2", {}, tx("Gesperrte Künstler")), h("p", {}, tx("Diese Künstler werden dir nie vorgeschlagen."))),
+      h("form", { onsubmit: (e       ) => { e.preventDefault(); if (f.value.trim()) void block(f.value.trim(), true); } }, f, h("button", { className: "haupttat" }, tx("Sperren"))),
+      data.blocked.length ? h("ul", {}, ...data.blocked.map((n) => h("li", {}, h("b", {}, n), h("button", { onclick: () => block(n, false) }, tx("Freigeben"))))) : h("p", { className: "leer" }, tx("Gerade ist niemand gesperrt.")),
       ...accountSettings(),
     ].filter((x)                   => !!x));
   },
@@ -743,51 +745,56 @@ function accountSettings()                {
     const b = h                   ("button", { className: "still", onclick: () => { if (b.dataset.sure) return void job(); b.dataset.sure = "1"; b.textContent = sure; } }, label);
     return b;
   };
-  const reset = twice("Alle Swipes zurücksetzen", `Wirklich alle ${songs(data.votes.length)} zurücksetzen? Nochmal drücken.`, () => working(reset, "Sichert und setzt zurück …", async () => {
+  const reset = twice(tx("Alle Swipes zurücksetzen"), tx("Wirklich alle {0} zurücksetzen? Nochmal drücken.", songs(data.votes.length)), () => working(reset, tx("Sichert und setzt zurück …"), async () => {
     data = await api      ("reset");
     picked.clear();
     restart();
     draw.einstellungen();
-    tell("Zurückgesetzt. Der alte Stand liegt im Ordner „sicherung“ in deinem privaten Projekt.");
+    tell(tx("Zurückgesetzt. Der alte Stand liegt im Ordner „sicherung“ in deinem privaten Projekt."));
   }));
-  const out = twice("Auf diesem Gerät abmelden", openOps() ? "Es ist noch nicht alles gespeichert. Trotzdem abmelden?" : "Wirklich abmelden? Nochmal drücken.", async () => { signOut(); location.reload(); });
-  return [h("header", {}, h("h2", {}, "Swipes"), h("p", {}, "Playlists und Hörverlauf bleiben beim Zurücksetzen erhalten. Vorher wird gesichert.")), h("div", { className: "reihe" }, reset),
-    h("header", {}, h("h2", {}, "Gerät"), h("p", {}, `Deine Daten liegen in ${repoName()}. Beim Abmelden werden Schlüssel und Kopien hier gelöscht.`)), h("div", { className: "reihe" }, out, h("button", { className: "still", onclick: () => { go("entdecken"); intro(); } }, "Einführung zeigen"))];
+  const out = twice(tx("Auf diesem Gerät abmelden"), openOps() ? tx("Es ist noch nicht alles gespeichert. Trotzdem abmelden?") : tx("Wirklich abmelden? Nochmal drücken."), async () => { signOut(); location.reload(); });
+  return [h("header", {}, h("h2", {}, "Swipes"), h("p", {}, tx("Playlists und Hörverlauf bleiben beim Zurücksetzen erhalten. Vorher wird gesichert."))), h("div", { className: "reihe" }, reset),
+    h("header", {}, h("h2", {}, tx("Gerät")), h("p", {}, tx("Deine Daten liegen in {0}. Beim Abmelden werden Schlüssel und Kopien hier gelöscht.", repoName()))), h("div", { className: "reihe" }, out, h("button", { className: "still", onclick: () => { go("entdecken"); intro(); } }, tx("Einführung zeigen")))];
 }
 /** Leere Vorlage für den privaten Speicher, zum Beispiel "Supergiovanni/cratedive-vorlage". Bleibt leer, bis es sie öffentlich gibt. */
 const TEMPLATE = "";
 /** Alles, was man vor dem ersten Öffnen bei GitHub braucht, mit vorausgefüllten Seiten. */
 function firstSteps(repo                  ) {
   const [from, name] = TEMPLATE.split("/"), store = "https://github.com/new?" + new URLSearchParams({ name: "cratedive-data", visibility: "private", ...(TEMPLATE && { template_owner: from, template_name: name }) });
-  const key = link("", "Schlüssel anlegen")                     ;
-  const aim = () => { key.href = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Cratedive " + (matchMedia("(pointer: coarse)").matches ? "Handy" : "PC"), expires_in: "90", contents: "write", ...(/^[\w.-]+\/./.test(repo.value) && { target_name: repo.value.split("/")[0] }) }); };
+  const key = link("", tx("Schlüssel anlegen"))                     ;
+  const aim = () => { key.href = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Cratedive " + (matchMedia("(pointer: coarse)").matches ? tx("Handy") : "PC"), expires_in: "90", contents: "write", ...(/^[\w.-]+\/./.test(repo.value) && { target_name: repo.value.split("/")[0] }) }); };
   repo.addEventListener("input", aim);
   aim();
-  return h("details", {}, h("summary", {}, "Neu hier? So richtest du es ein"),
+  return h("details", {}, h("summary", {}, tx("Neu hier? So richtest du es ein")),
     h("ol", { className: "schritte" },
-      h("li", {}, link(store, "Privaten Speicher anlegen"), ". Es ist schon alles ausgefüllt. Lass „Private“ stehen und drück auf „Create repository“."),
-      h("li", {}, key, ". Wähl „Only select repositories“ und dort nur „cratedive-data“. Dann ganz unten „Generate token“."),
-      h("li", {}, "Kopier den Schlüssel und füg ihn hier unten ein. GitHub zeigt ihn nur einmal."),
-      h("li", {}, "Will der Browser ihn als Passwort speichern, lehn ab.")),
-    h("p", {}, "Schon eingerichtet und der Schlüssel ist nach 90 Tagen abgelaufen? Dann reichen Schritt 2 und 3."));
+      h("li", {}, link(store, tx("Privaten Speicher anlegen")), tx(". Es ist schon alles ausgefüllt. Lass „Private“ stehen und drück auf „Create repository“.")),
+      h("li", {}, key, tx(". Wähl „Only select repositories“ und dort nur „cratedive-data“. Dann ganz unten „Generate token“.")),
+      h("li", {}, tx("Kopier den Schlüssel und füg ihn hier unten ein. GitHub zeigt ihn nur einmal.")),
+      h("li", {}, tx("Will der Browser ihn als Passwort speichern, lehn ab."))),
+    h("p", {}, tx("Schon eingerichtet und der Schlüssel ist nach 90 Tagen abgelaufen? Dann reichen Schritt 2 und 3.")));
 }
+const languagePicker = () => {
+  const s = h                   ("select", { className: "sprachwahl", "aria-label": "Sprache / Language", onchange: () => setLanguage(s.value) }, ...Object.entries(LANGUAGES).map(([k, name]) => h("option", { value: k, selected: k === LANG }, name)));
+  return s;
+};
 /** Erster Start auf einem Gerät: nach dem Schlüssel fragen. */
 function welcome() {
   const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
-  const repo = h                  ("input", { type: "text", value: owner && owner + "/cratedive-data", placeholder: "dein-name/cratedive-data", "aria-label": "Privates Projekt", autocomplete: "off", spellcheck: false });
-  const key = h                  ("input", { type: "text", className: "geheim", placeholder: "github_pat_…", "aria-label": "Schlüssel", autocomplete: "off", spellcheck: false });
-  const go = h("button", { className: "haupttat" }, "Öffnen"), problem = h("p", { className: "hinweis", role: "alert" });
-  body.replaceChildren(h("main", {}, h("section", { className: "willkommen" }, h("h1", {}, "Cratedive"), h("p", {}, "Diese Seite ist leer, bis du dein privates GitHub-Projekt aufschließt. Der Schlüssel bleibt auf diesem Gerät."), firstSteps(repo),
-    h("form", { onsubmit: async (e       ) => { e.preventDefault(); (go                     ).disabled = true; problem.textContent = "Prüft …"; try { await signIn(repo.value, key.value); location.reload(); } catch (x) { problem.textContent = (x         ).message + "."; (go                     ).disabled = false; } } },
-      h("label", {}, "Privates Projekt", repo), h("label", {}, "Schlüssel", key), go), problem)));
+  const repo = h                  ("input", { type: "text", value: owner && owner + "/cratedive-data", placeholder: tx("dein-name/cratedive-data"), "aria-label": tx("Privates Projekt"), autocomplete: "off", spellcheck: false });
+  const key = h                  ("input", { type: "text", className: "geheim", placeholder: "github_pat_…", "aria-label": tx("Schlüssel"), autocomplete: "off", spellcheck: false });
+  const go = h("button", { className: "haupttat" }, tx("Öffnen")), problem = h("p", { className: "hinweis", role: "alert" });
+  body.replaceChildren(h("main", {}, h("section", { className: "willkommen" }, languagePicker(), h("h1", {}, "Cratedive"), h("p", {}, tx("Diese Seite ist leer, bis du dein privates GitHub-Projekt aufschließt. Der Schlüssel bleibt auf diesem Gerät.")), firstSteps(repo),
+    h("form", { onsubmit: async (e       ) => { e.preventDefault(); (go                     ).disabled = true; problem.textContent = tx("Prüft …"); try { await signIn(repo.value, key.value); location.reload(); } catch (x) { problem.textContent = (x         ).message + "."; (go                     ).disabled = false; } } },
+      h("label", {}, tx("Privates Projekt"), repo), h("label", {}, tx("Schlüssel"), key), go), problem)));
 }
 
 /* ---------- Seitenaufbau ---------- */
+document.documentElement.lang = LANG;
 const views                            = {
   entdecken: h("section", { className: "entdecken" }, h("header", {}, context, cats), stage),
   gewischt: h("section", { className: "gewischt" }), gehoert: h("section", { className: "gehoert" }), playlists: h("section", { className: "playlists" }), einstellungen: h("section", { className: "sperren" }),
 };
-const NAV                       = { entdecken: "Entdecken", gewischt: "Gewischt", gehoert: "Statistik", playlists: "Playlists", einstellungen: "Einstellungen" };
+const NAV                       = { entdecken: tx("Entdecken"), gewischt: tx("Gewischt"), gehoert: tx("Statistik"), playlists: "Playlists", einstellungen: tx("Einstellungen") };
 /** Nur unten am Handy sichtbar, dort steht das Menü in Daumennähe. */
 const ICONS                       = {
   entdecken: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5A5.5 5.5 0 0 1 17.5 12"/>',
@@ -819,7 +826,7 @@ async function openInSpotify() {
     const { url } = await api                 ("spotify/link", { track: t });
     if (/Android/.test(navigator.userAgent)) { location.href = spotifyApp(url); opening = false; return; }
     const page = window.open(url, "_blank");
-    if (page) page.opener = null; else tell("Der Browser hat das neue Fenster blockiert.");
+    if (page) page.opener = null; else tell(tx("Der Browser hat das neue Fenster blockiert."));
   } catch (e) { complain(e); }
   opening = false;
 }
@@ -833,15 +840,15 @@ function wishName()         {
 function chooser() {
   const genres = new Set(prefs.wish.genres), artists = new Map(prefs.wish.artists.map((a) => [a.id, a]));
   const chip = (label        , on         , detail        , tap            ) => h("button", { type: "button", className: "wahl", "aria-pressed": on, onclick: tap }, label, detail ? h("small", {}, detail) : null);
-  const genreRow = h("div", { className: "auswahlreihe" }), artistRow = h("div", { className: "auswahlreihe" }), start = h                   ("button", { type: "button", className: "haupttat" }, "Los");
-  const field = h                  ("input", { type: "search", maxLength: 80, placeholder: "Künstler suchen", "aria-label": "Künstler suchen", autocomplete: "off", spellcheck: false });
+  const genreRow = h("div", { className: "auswahlreihe" }), artistRow = h("div", { className: "auswahlreihe" }), start = h                   ("button", { type: "button", className: "haupttat" }, tx("Los"));
+  const field = h                  ("input", { type: "search", maxLength: 80, placeholder: tx("Künstler suchen"), "aria-label": tx("Künstler suchen"), autocomplete: "off", spellcheck: false });
   let offers           = [], mine           = [], timer = 0, turn = 0;
-  const fans = (n        ) => (n >= 1e6 ? (n / 1e6).toLocaleString("de", { maximumFractionDigits: 1 }) + " Mio. Fans" : n >= 1000 ? Math.round(n / 1000) + " Tsd. Fans" : n ? n + " Fans" : "");
+  const fans = (n        ) => (n >= 1e6 ? (n / 1e6).toLocaleString(LANG, { maximumFractionDigits: 1 }) + tx(" Mio. Fans") : n >= 1000 ? Math.round(n / 1000) + tx(" Tsd. Fans") : n ? n + tx(" Fans") : "");
   const paintChips = () => {
     genreRow.replaceChildren(...GENRES.map(([id, name]) => chip(name, genres.has(id), "", () => { if (!genres.delete(id)) genres.add(id); paintChips(); })));
     const list = [...artists.values(), ...offers.filter((a) => !artists.has(a.id))];
     artistRow.replaceChildren(...list.map((a) => chip(a.name, artists.has(a.id), field.value.trim() && !artists.has(a.id) ? fans(a.nb_fan) : "", () => { if (!artists.delete(a.id)) artists.set(a.id, a); paintChips(); })));
-    if (!list.length && field.value.trim()) artistRow.append(h("p", {}, "Nichts gefunden."));
+    if (!list.length && field.value.trim()) artistRow.append(h("p", {}, tx("Nichts gefunden.")));
     start.disabled = !genres.size && !artists.size;
   };
   const upward = () => { if (matchMedia("(pointer: coarse)").matches) field.scrollIntoView({ block: "start" }); }; // sonst liegen die Treffer unter der Tastatur
@@ -852,10 +859,10 @@ function chooser() {
     if (!q) { offers = mine; return paintChips(); }
     timer = setTimeout(async () => { const found = await api          ("artists/search", { q }).catch((e) => { complain(e); return []            ; }); if (me === turn) { offers = found; paintChips(); upward(); } }, 250);
   });
-  const box = h                   ("dialog", { className: "fenster auswaehlen", "aria-label": "Selbst auswählen", onclose: () => box.remove() },
-    h("h2", {}, "Was willst du hören?"), h("p", {}, "Du bekommst Songs von allem, was du antippst. Was du schon kennst, bleibt draußen."),
-    h("h3", {}, "Genres"), genreRow, h("h3", {}, "Künstler"), field, artistRow,
-    h("div", { className: "unten" }, h("button", { type: "button", className: "still", onclick: () => box.close() }, "Abbrechen"), start));
+  const box = h                   ("dialog", { className: "fenster auswaehlen", "aria-label": tx("Selbst auswählen"), onclose: () => box.remove() },
+    h("h2", {}, tx("Was willst du hören?")), h("p", {}, tx("Du bekommst Songs von allem, was du antippst. Was du schon kennst, bleibt draußen.")),
+    h("h3", {}, "Genres"), genreRow, h("h3", {}, tx("Künstler")), field, artistRow,
+    h("div", { className: "unten" }, h("button", { type: "button", className: "still", onclick: () => box.close() }, tx("Abbrechen")), start));
   start.onclick = () => { prefs.wish = { genres: [...genres], artists: [...artists.values()] }; keep(); cat = "wish"; box.close(); restart(); };
   body.append(box);
   paintChips();
@@ -866,11 +873,11 @@ function chooser() {
 /* ---------- Einführung ---------- */
 function intro() {
   const way = (area        , name        , key        , text        ) => h("li", { className: area }, h("b", {}, name, h("kbd", {}, key)), h("span", {}, text));
-  const box = h                   ("dialog", { className: "fenster einfuehrung", "aria-label": "Einführung", onclose: () => { box.remove(); prefs.intro = true; keep(); } },
-    h("h2", {}, "Wisch die Platte"),
-    h("ul", {}, way("hoch", "Vielleicht", "W", "kommt später nochmal"), way("links", "Nein", "A", "weniger davon"), h("li", { className: "scheibe", "aria-hidden": "true" }), way("rechts", "Ja", "D", "ab in eine Playlist"), way("runter", "Ohne Wertung", "S", "zählt nicht")),
-    h("p", {}, "Tipp auf die Platte, um die Musik anzuhalten."),
-    h("button", { className: "haupttat", onclick: () => box.close() }, "Los geht’s"));
+  const box = h                   ("dialog", { className: "fenster einfuehrung", "aria-label": tx("Einführung"), onclose: () => { box.remove(); prefs.intro = true; keep(); } },
+    h("h2", {}, tx("Wisch die Platte")),
+    h("ul", {}, way("hoch", tx("Vielleicht"), "W", tx("kommt später nochmal")), way("links", tx("Nein"), "A", tx("weniger davon")), h("li", { className: "scheibe", "aria-hidden": "true" }), way("rechts", tx("Ja"), "D", tx("ab in eine Playlist")), way("runter", tx("Ohne Wertung"), "S", tx("zählt nicht"))),
+    h("p", {}, tx("Tipp auf die Platte, um die Musik anzuhalten.")),
+    h("button", { className: "haupttat", onclick: () => box.close() }, tx("Los geht’s")));
   body.append(box);
   box.showModal();
 }
@@ -933,7 +940,7 @@ setPull();
 setVolume(prefs.volume);
 applyPrefs();
 go("entdecken");
-say("Suche Songs …");
+say(tx("Suche Songs …"));
 whenFailing(complain);
 async function refresh() {
   if (busy || pick || document.querySelector("dialog[open]") || (document.activeElement                      )?.matches("input,select")) return;
@@ -960,14 +967,14 @@ async function boot() {
   document.querySelector(back === "zeitplan" ? ".zeitplan" : ".schritte, .reihe")?.scrollIntoView({ block: "center" });
   if (back === "zeitplan") return;
   if (back !== "ok") return tell(back);
-  tell("Verbunden. Ich lese jetzt, welche Songs du schon kennst …");
-  try { await syncSpotify(); tell(`Fertig. ${spotify.known.toLocaleString("de")} bekannte Songs werden nicht mehr vorgeschlagen.`); } catch (e) { complain(e); }
+  tell(tx("Verbunden. Ich lese jetzt, welche Songs du schon kennst …"));
+  try { await syncSpotify(); tell(tx("Fertig. {0} bekannte Songs werden nicht mehr vorgeschlagen.", spotify.known.toLocaleString(LANG))); } catch (e) { complain(e); }
 }
 // Fremde Seiten dürfen Cratedive nicht unsichtbar einbetten und Klicks abfangen.
 if (top !== self) body.replaceChildren();
 else if (!signedIn()) welcome();
 else {
-  boot().catch((e) => { say("Das hat nicht geklappt", e.message, true); body.append(h("button", { className: "haupttat neu-anmelden", onclick: () => { signOut(); location.reload(); } }, "Neuen Schlüssel eintragen")); });
+  boot().catch((e) => { say(tx("Das hat nicht geklappt"), e.message, true); body.append(h("button", { className: "haupttat neu-anmelden", onclick: () => { signOut(); location.reload(); } }, tx("Neuen Schlüssel eintragen"))); });
   // Zurück am Gerät: holen, was inzwischen woanders gewischt wurde.
   let away = 0;
   addEventListener("visibilitychange", async () => {

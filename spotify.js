@@ -1,5 +1,6 @@
 // Spotify-Login (PKCE, ohne Geheimschlüssel) und die wenigen Abfragen, die wir brauchen.
 // Der Zugang bleibt auf diesem Gerät. Ins private Projekt kommen nur Musikdaten.
+import { LANG, tx } from "./sprache.js";
 import * as deezer from "./deezer.js";
 import { isChapter, songKey } from "./kern.js";
 import { file, update } from "./speicher.js";
@@ -34,7 +35,7 @@ const random = () => b64(crypto.getRandomValues(new Uint8Array(48)));
 /** `timer`: Zugang für den stündlichen Zeitplan. Der darf nur den Hörverlauf lesen und braucht am Ende das Client secret. */
 export async function login(id        , timer = false)                  {
   id = id.trim();
-  if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error("Das ist keine Client ID. Sie hat 32 Zeichen, nur Ziffern und a bis f");
+  if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error(tx("Das ist keine Client ID. Sie hat 32 Zeichen, nur Ziffern und a bis f"));
   const state = random(), verifier = random();
   const challenge = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   sessionStorage.setItem(PENDING, JSON.stringify({ state, verifier, id, timer }));
@@ -48,8 +49,8 @@ export async function comeBack()                         {
   history.replaceState(null, "", location.pathname); // Code sofort aus der Adresszeile nehmen
   const p = JSON.parse(sessionStorage.getItem(PENDING) ?? "null");
   sessionStorage.removeItem(PENDING);
-  if (!p || p.state !== q.get("state")) return "Die Antwort passt nicht zur Anmeldung, bitte nochmal verbinden";
-  if (!q.get("code")) return "Du hast die Verbindung bei Spotify abgelehnt";
+  if (!p || p.state !== q.get("state")) return tx("Die Antwort passt nicht zur Anmeldung, bitte nochmal verbinden");
+  if (!q.get("code")) return tx("Du hast die Verbindung bei Spotify abgelehnt");
   if (p.timer) { timerCode = { id: p.id, code: q.get("code")  }; return "zeitplan"; }
   try {
     await fetchToken(p.id, { grant_type: "authorization_code", code: q.get("code") , redirect_uri: redirect(), code_verifier: p.verifier });
@@ -61,26 +62,26 @@ let timerCode                                      = null;
 /** Tauscht die Zustimmung gegen den Zugang für den Zeitplan. Secret und Zugang bleiben nur im Arbeitsspeicher. */
 export async function timerToken(secret        )                  {
   secret = secret.trim();
-  if (!timerCode) throw new Error("Bitte fang nochmal mit „Bei Spotify zustimmen“ an");
-  if (!/^[0-9a-f]{32}$/i.test(secret)) throw new Error("Das ist kein Client secret. Es hat 32 Zeichen, nur Ziffern und a bis f");
-  if (secret === timerCode.id) throw new Error("Das ist die Client ID. Hier gehört das Client secret hin");
+  if (!timerCode) throw new Error(tx("Bitte fang nochmal mit „Bei Spotify zustimmen“ an"));
+  if (!/^[0-9a-f]{32}$/i.test(secret)) throw new Error(tx("Das ist kein Client secret. Es hat 32 Zeichen, nur Ziffern und a bis f"));
+  if (secret === timerCode.id) throw new Error(tx("Das ist die Client ID. Hier gehört das Client secret hin"));
   const r = await fetch(`${ACCOUNTS}/api/token`, {
     method: "POST", referrerPolicy: "no-referrer", headers: { Authorization: "Basic " + btoa(`${timerCode.id}:${secret}`) },
     body: new URLSearchParams({ grant_type: "authorization_code", code: timerCode.code, redirect_uri: redirect() }),
-  }).catch(() => { throw new Error("Spotify ist nicht erreichbar"); });
+  }).catch(() => { throw new Error(tx("Spotify ist nicht erreichbar")); });
   const v = await r.json().catch(() => ({}));
-  if (v.error === "invalid_client") throw new Error("Dieses Client secret passt nicht zu deiner Client ID");
+  if (v.error === "invalid_client") throw new Error(tx("Dieses Client secret passt nicht zu deiner Client ID"));
   timerCode = null; // gilt nur einmal
-  if (!v.refresh_token) throw new Error("Das hat zu lange gedauert. Bitte fang nochmal mit „Bei Spotify zustimmen“ an");
+  if (!v.refresh_token) throw new Error(tx("Das hat zu lange gedauert. Bitte fang nochmal mit „Bei Spotify zustimmen“ an"));
   return v.refresh_token;
 }
 export const disconnect = () => { localStorage.removeItem(BOX); token = null; };
 
 async function fetchToken(id        , form                        )                  {
-  const r = await fetch(`${ACCOUNTS}/api/token`, { method: "POST", referrerPolicy: "no-referrer", body: new URLSearchParams({ ...form, client_id: id }) }).catch(() => { throw new Error("Spotify ist nicht erreichbar"); });
+  const r = await fetch(`${ACCOUNTS}/api/token`, { method: "POST", referrerPolicy: "no-referrer", body: new URLSearchParams({ ...form, client_id: id }) }).catch(() => { throw new Error(tx("Spotify ist nicht erreichbar")); });
   const v = await r.json().catch(() => ({}));
-  if (v.error === "invalid_grant") { disconnect(); throw new Error("Die Spotify-Anmeldung ist abgelaufen. Verbinde dich in den Einstellungen neu"); }
-  if (!r.ok || !v.access_token) throw new Error("Spotify: " + (v.error_description ?? "Anmeldung fehlgeschlagen"));
+  if (v.error === "invalid_grant") { disconnect(); throw new Error(tx("Die Spotify-Anmeldung ist abgelaufen. Verbinde dich in den Einstellungen neu")); }
+  if (!r.ok || !v.access_token) throw new Error("Spotify: " + (v.error_description ?? tx("Anmeldung fehlgeschlagen")));
   localStorage.setItem(BOX, JSON.stringify({ refresh: v.refresh_token ?? mine()?.refresh, history: v.scope ? v.scope.split(" ").includes(HISTORY) : !!mine()?.history }));
   token = { value: v.access_token, until: Date.now() + (v.expires_in - 60) * 1000 };
   return token.value;
@@ -88,24 +89,24 @@ async function fetchToken(id        , form                        )             
 async function access()                  {
   if (token && Date.now() < token.until) return token.value;
   const m = mine();
-  if (!m) throw new Error("Spotify ist auf diesem Gerät nicht verbunden");
+  if (!m) throw new Error(tx("Spotify ist auf diesem Gerät nicht verbunden"));
   return (refreshing ??= fetchToken(shared.client_id, { grant_type: "refresh_token", refresh_token: m.refresh }).finally(() => { refreshing = null; }));
 }
 async function call(method        , path        , params                         = {}, body          )               {
   for (let i = 0; i < 4; i++) {
     const r = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { method, referrerPolicy: "no-referrer", headers: { Authorization: "Bearer " + (await access()), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined })
-      .catch((e) => { throw e instanceof TypeError ? new Error("Spotify ist nicht erreichbar") : e; });
+      .catch((e) => { throw e instanceof TypeError ? new Error(tx("Spotify ist nicht erreichbar")) : e; });
     if (r.ok) return r.json();
     if (r.status === 401) { token = null; continue; }
     if (r.status === 429) {
       const wait = Number(r.headers.get("Retry-After") ?? 3);
-      if (wait > 20) throw new Error(`Spotify bremst gerade. Versuch es in ${Math.ceil(wait / 60)} Minuten nochmal`);
+      if (wait > 20) throw new Error(tx("Spotify bremst gerade. Versuch es in {0} Minuten nochmal", Math.ceil(wait / 60)));
       await new Promise((f) => setTimeout(f, (wait + 1) * 1000));
       continue;
     }
-    throw new Error(`Spotify (${r.status}): ${(await r.json().catch(() => null))?.error?.message ?? "abgelehnt"}`);
+    throw new Error(`Spotify (${r.status}): ${(await r.json().catch(() => null))?.error?.message ?? tx("abgelehnt")}`);
   }
-  throw new Error("Spotify antwortet gerade nicht richtig");
+  throw new Error(tx("Spotify antwortet gerade nicht richtig"));
 }
 /** Alle Seiten einer Liste, höchstens `max` Einträge. */
 async function pages(path        , params                        , max        )                 {
@@ -166,7 +167,7 @@ export async function plays() {
   for (const x of live) if (!all.has(x.played_at)) all.set(x.played_at, { at: x.played_at, id: x.track.id ?? x.track.name, name: x.track.name, artists: names(x.track), image: image(x.track.album?.images), url: link(x.track.external_urls?.spotify), year: year(x.track.album), ms: x.track.duration_ms ?? 0 });
   const list = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : 1)), talks = await spoken(list.flatMap((p) => p.artists));
   const seen = months.map((m) => m.checked ?? "").sort().at(-1);
-  if (seen && Date.now() - Date.parse(seen) > 36 * 36e5) error = `Der Zeitplan hat sich seit ${new Date(seen).toLocaleDateString("de")} nicht gemeldet. Vielleicht ist sein Spotify-Zugang nach 180 Tagen abgelaufen`;
+  if (seen && Date.now() - Date.parse(seen) > 36 * 36e5) error = tx("Der Zeitplan hat sich seit {0} nicht gemeldet. Vielleicht ist sein Spotify-Zugang nach 180 Tagen abgelaufen", new Date(seen).toLocaleDateString(LANG));
   return { plays: list.map((p) => ({ ...p, url: link(p.url), spoken: isChapter(p.name) || p.artists.some((a) => talks.has(a)) })), gaps: months.flatMap((m) => m.gaps), error };
 }
 
@@ -194,7 +195,7 @@ export async function exportList(id        , name        , songs         ) {
     const uri = shared.uris[t.id] ?? (await find(t));
     if (uri) { uris.add(uri); fresh[t.id] = uri; } else missing.push(`${t.artist} – ${t.title}`);
   }
-  if (!uris.size) throw new Error("Keiner dieser Songs wurde bei Spotify gefunden");
+  if (!uris.size) throw new Error(tx("Keiner dieser Songs wurde bei Spotify gefunden"));
   // Wurde die Playlist bei Spotify gelöscht, legen wir sie neu an.
   let list = shared.lists[id];
   if (list && !(await pages("me/playlists", {}, 2000)).some((p) => p.id === list)) list = "";

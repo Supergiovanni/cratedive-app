@@ -1,9 +1,10 @@
 // Fragt Deezer über den abgeschotteten Rahmen. Limit: 50 Anfragen in 5 Sekunden.
+import { tx } from "./sprache.js";
 import { isChapter } from "./kern.js";
                                                 
 
 export const GENRES                     = [[132, "Pop"], [116, "Rap"], [152, "Rock"], [113, "Dance"], [165, "R&B"], [85, "Alternative"], [106, "Electro"], [466, "Folk"], [144, "Reggae"], [129, "Jazz"],
-  [173, "Filme und Spiele"], [464, "Metal"], [169, "Soul und Funk"], [197, "Latin"], [98, "Klassik"]];
+  [173, tx("Filme und Spiele")], [464, "Metal"], [169, tx("Soul und Funk")], [197, "Latin"], [98, tx("Klassik")]];
 
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts"); // bewusst ohne allow-same-origin
@@ -40,12 +41,12 @@ async function get(path        , query                                  = {})   
       frame.contentWindow .postMessage({ n, path: path + (q && "?" + q) }, "*"); // der Rahmen hat keine eigene Herkunft
     });
     waiting.delete(n);
-    if (!v) throw new Error("Deezer ist nicht erreichbar");
+    if (!v) throw new Error(tx("Deezer ist nicht erreichbar"));
     if (!v.error) return v;
-    if (v.error.code !== 4) throw new Error("Deezer: " + (v.error.message ?? "Fehler"));
+    if (v.error.code !== 4) throw new Error("Deezer: " + (v.error.message ?? tx("Fehler")));
     await sleep(1500);
   }
-  throw new Error("Deezer ist gerade überlastet");
+  throw new Error(tx("Deezer ist gerade überlastet"));
 }
 const str = (x         ) => (typeof x === "string" ? x : "");
 const track = (v     )          => typeof v?.id === "number" && typeof v.artist?.id === "number" && v.title

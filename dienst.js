@@ -1,4 +1,5 @@
 // Verbindet Oberfläche, Kern, Deezer, Spotify und Speicher. Ersetzt den früheren Server.
+import { tx } from "./sprache.js";
 import * as deezer from "./deezer.js";
 import { basis, Filter, isBlocked, rank, secondChances, shuffle, sources,         } from "./kern.js";
 import { backup, change, current, flush, pull } from "./speicher.js";
@@ -16,7 +17,7 @@ async function secondChance(exclude         )                   {
   if (exclude.some((t) => t.again) || s.votes.slice(-9).some((v) => v.first)) return [];
   for (const old of shuffle(secondChances(s), () => 1).slice(0, 3)) {
     const t = await deezer.single(old.id).catch(() => undefined);
-    if (t?.preview) return [{ ...t, genre: old.genre, reason: "Zweite Chance", again: true }];
+    if (t?.preview) return [{ ...t, genre: old.genre, reason: tx("Zweite Chance"), again: true }];
   }
   return [];
 }
@@ -63,16 +64,16 @@ async function chosen(wish      , exclude         )                   {
   const each = Math.max(2, Math.ceil(6 / Math.max(1, wish.genres.length + wish.artists.length)));
   const parts = await Promise.all([
     ...shuffle(wish.artists, () => 1).slice(0, 6).map(async (a) => {
-      const own = pickFrom(await quiet(topOf(a, 100)), `Weil du ${a.name} gewählt hast`, each);
+      const own = pickFrom(await quiet(topOf(a, 100)), tx("Weil du {0} gewählt hast", a.name), each);
       if (own.length) return own;
       if (!related.has(a.id)) failed = (await learn([a])) ?? failed; // alles gehört: weiter mit ähnlichen
       const like = shuffle((related.get(a.id) ?? []).slice(0, 12), () => 1).slice(0, 3);
-      return (await Promise.all(like.map(async (x) => pickFrom(await quiet(topOf(x)), `Ähnlich wie ${a.name}`, 1)))).flat();
+      return (await Promise.all(like.map(async (x) => pickFrom(await quiet(topOf(x)), tx("Ähnlich wie {0}", a.name), 1)))).flat();
     }),
     ...shuffle(wish.genres, () => 1).slice(0, 6).map(async (id) => {
       const name = deezer.GENRES.find(([k]) => k === id)?.[1] ?? "", [hits, mix] = await Promise.all([quiet(deezer.chart(id)), quiet(deezer.radio(id))]);
       const half = Math.ceil(each / 2);
-      return [...pickFrom(hits, `${name}, gerade in den Charts`, half), ...pickFrom(mix, `${name}, aus dem Radio`, each - half + 1)];
+      return [...pickFrom(hits, tx("{0}, gerade in den Charts", name), half), ...pickFrom(mix, tx("{0}, aus dem Radio", name), each - half + 1)];
     }),
   ]);
   const out = shuffle(parts.flat(), () => 1);
@@ -81,7 +82,7 @@ async function chosen(wish      , exclude         )                   {
 }
 async function discover(cat        , target               , exclude         )                   {
   const s = current(), [songs, votes] = basis(s, target);
-  if (target != null && !songs.length) throw new Error("Diese Playlist ist leer, daraus lässt sich nichts ableiten");
+  if (target != null && !songs.length) throw new Error(tx("Diese Playlist ist leer, daraus lässt sich nichts ableiten"));
   const src = sources(songs, votes), used = new Set([...s.votes.slice(-8).map((v) => v.track.artist_id), ...exclude.map((t) => t.artist_id)]);
   // Lieblingskünstler aus Spotify zählen wie ein „Vielleicht“, wenn sie hier noch neu sind.
   if (target == null) for (const artist of spotify.shared.top) if (!src.some((x) => x.artist.id === artist.id)) src.push({ artist, weight: 0.5, seed: true });
@@ -89,7 +90,7 @@ async function discover(cat        , target               , exclude         )   
   const out          = [];
   if (!src.length && cat !== "wildcard") cat = "charts"; // ganz neu: noch kein Geschmack bekannt
   if (cat === "charts" || cat === "wildcard") {
-    const [id, reason] = cat === "charts" ? [0, "Gerade in den Charts"] : ((g) => [g[0], "Aus einer anderen Ecke: " + g[1]]         )(GENRES[Math.floor(Math.random() * GENRES.length)]);
+    const [id, reason] = cat === "charts" ? [0, tx("Gerade in den Charts")] : ((g) => [g[0], tx("Aus einer anderen Ecke: ") + g[1]]         )(GENRES[Math.floor(Math.random() * GENRES.length)]);
     for (const t of shuffle(await deezer.chart(id), (_, i) => 1 / (i + 10))) {
       if (!filter.allows(t) || used.has(t.artist_id)) continue;
       filter.add(t);
@@ -114,7 +115,7 @@ async function discover(cat        , target               , exclude         )   
       const t = shuffle(tracks, (_, i) => 1 / (i + 2)).find((x) => filter.allows(x));
       if (!t) continue;
       filter.add(t);
-      out.push({ ...t, reason: `Weil du ${c.because.join(" und ")} magst` });
+      out.push({ ...t, reason: tx("Weil du {0} magst", c.because.join(tx(" und "))) });
     }
   }
   if (!out.length && failed) throw failed;
@@ -152,7 +153,7 @@ const ROUTES                                      = {
   },
   playlist: (b) => {
     const name = text(b.name), at = Date.now(), songs           = b.songs ?? [];
-    if (["create", "rename"].includes(b.do) && !name) throw new Error("Es fehlt ein Name");
+    if (["create", "rename"].includes(b.do) && !name) throw new Error(tx("Es fehlt ein Name"));
     return run(b.do === "create" ? { do: "create", at, id: at, name, songs } : b.do === "rename" ? { do: "rename", at, id: b.id, name } : b.do === "delete" ? { do: "delete", at, id: b.id } : { do: b.do, at, id: b.id, songs });
   },
   block: (b) => run({ do: "block", at: Date.now(), name: text(b.name), on: b.on === true }),
@@ -169,7 +170,7 @@ const ROUTES                                      = {
   "spotify/disconnect": () => { spotify.disconnect(); return spotify.view(); },
   "spotify/export": async (b) => {
     const p = current().playlists.find((x) => x.id === b.id);
-    if (!p) throw new Error("Diese Playlist gibt es nicht mehr");
+    if (!p) throw new Error(tx("Diese Playlist gibt es nicht mehr"));
     return spotify.exportList(p.id, p.name, p.songs.map((x) => x.track));
   },
 };
