@@ -20,11 +20,20 @@ let timerRuns = false, token                                          = null, re
 const mine = ()                                               => JSON.parse(localStorage.getItem(BOX) ?? "null");
 const redirect = () => location.origin + location.pathname;
 const month = (back = 0) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back)).toISOString().slice(0, 7); };
-const save = async (message        , edit                     ) => { shared = await update("spotify.json", EMPTY, message, edit); };
+const COPY = "cratedive-spotifykopie";
+const remember = () => { try { localStorage.setItem(COPY, JSON.stringify(shared)); } catch { /* voll: dann eben jedes Mal laden */ } };
+/** Letzter bekannter Stand von diesem Gerät */
+export function local()          {
+  const copy = JSON.parse(localStorage.getItem(COPY) ?? "null");
+  if (copy) shared = { ...EMPTY, ...copy };
+  return !!copy;
+}
+const save = async (message        , edit                     ) => { shared = await update("spotify.json", EMPTY, message, edit); remember(); };
 
 export async function start() {
   const [s, m] = await Promise.all([file        ("spotify.json"), file       (`gehoert/${month()}.json`)]);
   shared = { ...EMPTY, ...s };
+  remember();
   timerRuns = !!m;
 }
 export const view = () => ({ connected: !!mine(), timer: timerRuns, timerCode: !!timerCode, history: timerRuns || !!mine()?.history, client_id: shared.client_id, known: shared.known.length, top: shared.top.map((a) => a.name), redirect: redirect(), lists: shared.lists });

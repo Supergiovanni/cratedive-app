@@ -102,6 +102,12 @@ function take(remote       , open      ) {
   state = remote;
   open.forEach((o) => apply(state, o));
 }
+/** Letzte Kopie von diesem Gerät, damit es ohne Warten losgeht. */
+export function local()          {
+  const copy = read       (COPY);
+  if (copy) take(copy, ops());
+  return !!copy;
+}
 /** Neuester Stand von GitHub. Ohne Netz geht es mit der letzten Kopie weiter. */
 export const pull = ()                => queued(async () => {
   try {

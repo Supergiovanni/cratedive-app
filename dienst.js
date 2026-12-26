@@ -2,7 +2,7 @@
 import { tx } from "./sprache.js";
 import * as deezer from "./deezer.js";
 import { basis, Filter, isBlocked, rank, secondChances, shuffle, sources,         } from "./kern.js";
-import { backup, change, current, flush, pull } from "./speicher.js";
+import { backup, change, current, flush, local, pull } from "./speicher.js";
 import * as spotify from "./spotify.js";
                                                       
 
@@ -129,6 +129,8 @@ const text = (x         ) => String(x ?? "").trim().slice(0, 80);
 /** Alles, was die Oberfläche fragen oder ändern kann. */
 const ROUTES                                      = {
   state: () => structuredClone(current()),
+  /** Stand von diesem Gerät, null beim allerersten Mal */
+  local: () => (local() && spotify.local() ? structuredClone(current()) : null),
   pull: async () => { await pull(); void flush().catch(() => {}); /* Liegengebliebenes sofort hinterher */ return structuredClone(current()); },
   next: (b) => next(b.cat, b.list, b.exclude, b.wish),
   /** Künstler, die du magst, als Vorschläge für die Auswahl */

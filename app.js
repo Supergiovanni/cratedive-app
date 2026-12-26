@@ -646,6 +646,9 @@ audio.ontimeupdate = () => {
 
 /* ---------- Listen ---------- */
                                        
+/** So viele Zeilen sind schon gebaut. Beim Scrollen kommen weitere dazu, sonst dauert das Öffnen bei vielen Swipes Sekunden. */
+const ROWS = 60;
+let rows = ROWS;
 let sieve        = "alle", sieveList = 0; // Nummer der Playlist, 0 heißt egal
 const inLists = () => new Set(data.playlists.flatMap((p) => p.songs.map((s) => s.track.id)));
 /** Alles Gewischte, Neuestes zuerst. „offen“: gefällt, liegt aber noch in keiner Playlist. */
@@ -753,16 +756,21 @@ const draw                           = {
     };
     const bar = h("form", { className: "auswahl", onsubmit: (e       ) => { e.preventDefault(); const n = name.value.trim(); if (!n) return name.focus(); void send({ do: "create", name: n }); } },
       count, target1, others, name, make);
-    const byList = h                   ("select", { className: "sprachwahl", "aria-label": tx("Nach Playlist filtern"), onchange: () => { sieveList = Number(byList.value); if (sieve === "offen") sieve = "alle"; picked.clear(); draw.gewischt(); } },
+    const where = new Map                  ();
+    for (const p of data.playlists) for (const x of p.songs) where.set(x.track.id, [...(where.get(x.track.id) ?? []), "in " + p.name]);
+    const item = ({ track: t, rating }      ) => row(t, [RATINGS[rating], ...(where.get(t.id) ?? [])].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
+    const scroller = h("div", { className: "liste", onscroll: () => {
+      if (rows >= list.length || scroller.scrollTop + scroller.clientHeight * 2 < scroller.scrollHeight) return;
+      scroller.append(...list.slice(rows, rows += ROWS).map(item));
+      status();
+    } }, ...list.slice(0, rows).map(item));
+    const byList = h                   ("select", { className: "sprachwahl", "aria-label": tx("Nach Playlist filtern"), onchange: () => { sieveList = Number(byList.value); if (sieve === "offen") sieve = "alle"; picked.clear(); rows = ROWS; draw.gewischt(); } },
       h("option", { value: 0 }, tx("Alle Playlists")), ...data.playlists.map((p) => h("option", { value: p.id, selected: p.id === sieveList }, p.name)));
     const refresh = () => { if (picked.size) void look(); bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
     views.gewischt.replaceChildren(...[h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), list.length ? all : null),
-      h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; if (k === "offen") sieveList = 0; picked.clear(); draw.gewischt(); }), byList),
+      h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; if (k === "offen") sieveList = 0; picked.clear(); rows = ROWS; draw.gewischt(); }), byList),
       list.length ? null  : h("p", { className: "leer" }, tx("Hier ist nichts.")),
-      h("div", { className: "liste" }, ...list.map(({ track: t, rating }) => {
-        const where = data.playlists.filter((p) => p.songs.some((s) => s.track.id === t.id)).map((p) => "in " + p.name);
-        return row(t, [RATINGS[rating], ...where].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
-      })), bar].filter(Boolean));
+      scroller, bar].filter(Boolean));
     refresh();
     status();
   },
@@ -924,6 +932,7 @@ nav.querySelectorAll("button").forEach((b) => b.insertAdjacentHTML("afterbegin",
 body.append(nav, h("main", {}, ...Object.values(views)));
 function go(v      ) {
   if (v !== "entdecken") closePick();
+  if (v !== view) rows = ROWS;
   view = v;
   body.dataset.view = v;
   for (const [k, e] of Object.entries(views)) e.hidden = k !== v;
@@ -1058,8 +1067,9 @@ applyPrefs();
 go("entdecken");
 say(tx("Suche Songs …"));
 whenFailing(complain);
-async function refresh() {
-  if (busy || pick || document.querySelector("dialog[open]") || (document.activeElement                      )?.matches("input,select")) return;
+/** Beim Start (`first`) werden Fehler gemeldet, zum Beispiel ein abgelaufener Schlüssel. */
+async function refresh(first = false) {
+  if (!first && (busy || pick || document.querySelector("dialog[open]") || (document.activeElement                      )?.matches("input,select"))) return;
   try {
     const old = JSON.stringify(data), now = await api      ("pull");
     if (busy || pick || JSON.stringify(now) === old) return;
@@ -1070,13 +1080,16 @@ async function refresh() {
     if (target != null && !data.playlists.some((p) => p.id === target)) aim(data.playlists.find((p) => p.also?.includes(target ))?.id ?? null);
     if (view === "entdecken") drawContext();
     else { const at = views[view].querySelector(".liste")?.scrollTop ?? 0; draw[view](); views[view].querySelector(".liste")?.scrollTo(0, at); }
-  } catch { /* beim nächsten Mal */ }
+  } catch (e) { if (first) throw e; /* sonst beim nächsten Mal */ }
 }
 async function boot() {
-  [data] = await Promise.all([api      ("pull"), spotifyLogin.start()]);
+  // Mit dem Stand von diesem Gerät sofort loslegen, GitHub wird nebenbei gefragt.
+  const copy = await api             ("local");
+  if (copy) { data = copy; spotify = await api         ("spotify"); restart(); }
+  await Promise.all([copy ? refresh(true) : api      ("pull").then((d) => { data = d; }), spotifyLogin.start()]);
   const back = await spotifyLogin.comeBack();
   spotify = await api         ("spotify");
-  restart();
+  if (!copy) restart();
   if (!back && !data.votes.length && !prefs.intro) intro();
   if (!back) return;
   go("einstellungen");
@@ -1090,7 +1103,7 @@ async function boot() {
 if (top !== self) body.replaceChildren();
 else if (!signedIn()) welcome();
 else {
-  boot().catch((e) => { say(tx("Das hat nicht geklappt"), e.message, true); body.append(h("button", { className: "haupttat neu-anmelden", onclick: () => { signOut(); location.reload(); } }, tx("Neuen Schlüssel eintragen"))); });
+  boot().catch((e) => { generation++; say(tx("Das hat nicht geklappt"), e.message, true); body.append(h("button", { className: "haupttat neu-anmelden", onclick: () => { signOut(); location.reload(); } }, tx("Neuen Schlüssel eintragen"))); });
   // Zurück am Gerät: holen, was inzwischen woanders gewischt wurde.
   let away = 0;
   addEventListener("visibilitychange", async () => {
