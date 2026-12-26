@@ -77,15 +77,23 @@ export function change(op    ) {
   apply(state, op);
   localStorage.setItem(OPS, JSON.stringify([...ops(), op]));
   clearTimeout(timer);
-  timer = setTimeout(() => void flush().catch(onError), 5000);
+  timer = setTimeout(() => void flush().catch(onError), 2000);
 }
+/** Holen und Speichern nie gleichzeitig, sonst überschreibt ein alter Stand frische Swipes. */
+let line                   = Promise.resolve();
+const queued =    (job                  )             => { const p = line.then(job, job); line = p.catch(() => {}); return p; };
+/** GitHub zeigt kurz nach dem Speichern manchmal noch den alten Stand. Gesendetes bleibt darum eine Minute vorgemerkt. */
+let sent                              = [];
 export function flush()                {
-  return (running ??= (async () => {
+  return (running ??= queued(async () => {
     const todo = ops();
     if (!todo.length) return;
     const saved = await update       ("swipes.json", NONE, todo.length === 1 ? "1 Änderung" : `${todo.length} Änderungen`, (d) => todo.forEach((o) => apply(d, o)));
-    take(saved, ops().slice(todo.length));
-  })().finally(() => { running = null; }));
+    sent.push(...todo.map((op) => ({ op, until: Date.now() + 6e4 })));
+    const rest = ops().slice(todo.length);
+    take(saved, rest);
+    if (rest.length) { clearTimeout(timer); timer = setTimeout(() => void flush().catch(onError), 500); } // kam während des Speicherns dazu
+  }).finally(() => { running = null; }));
 }
 function take(remote       , open      ) {
   localStorage.setItem(COPY, JSON.stringify(remote));
@@ -94,15 +102,19 @@ function take(remote       , open      ) {
   open.forEach((o) => apply(state, o));
 }
 /** Neuester Stand von GitHub. Ohne Netz geht es mit der letzten Kopie weiter. */
-export async function pull()                {
-  if (running) await running;
-  try { take((await load       ("swipes.json"))?.data ?? structuredClone(NONE), ops()); }
-  catch (e) {
+export const pull = ()                => queued(async () => {
+  try {
+    const remote = (await load       ("swipes.json"))?.data ?? structuredClone(NONE);
+    sent = sent.filter((x) => x.until > Date.now());
+    // Nur nachtragen, was dort wirklich noch fehlt.
+    if (sent.some(({ op }) => op.do === "vote" && !remote.votes.some((v) => v.track.id === op.track.id && (v.at ?? 0) >= op.at) && !sent.some((u) => u.op.do === "undo" && u.op.id === op.track.id))) sent.forEach((x) => apply(remote, x.op));
+    take(remote, ops());
+  } catch (e) {
     const copy = read       (COPY);
     if (!copy || (e           ).status === 401) throw e;
     take(copy, ops());
   }
-}
+});
 /** Vor dem Zurücksetzen kommt der alte Stand in eine eigene Datei. */
 export async function backup() {
   await flush();

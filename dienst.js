@@ -138,14 +138,16 @@ const ROUTES                                      = {
   "artists/search": (b) => deezer.searchArtists(text(b.q)),
   vote: (b) => {
     const { again, ...track } = b.track;
-    heard.set(track.id, track.preview);
+    heard.delete(track.id); heard.set(track.id, track.preview);
     // Ohne Wertung heißt bei einer zweiten Chance: Es bleibt beim Vielleicht.
     return run({ do: "vote", at: Date.now(), track, rating: again && b.rating === "skip" ? "bit" : b.rating, ...(again && { again }), ...(b.list != null && { list: b.list }), ...(b.cat && { cat: b.cat }) });
   },
   undo: async () => {
-    const v = current().votes.at(-1);
+    // Den letzten Swipe von diesem Gerät, nicht den vom anderen.
+    const votes = current().votes, v = votes.findLast((x) => heard.has(x.track.id)) ?? votes.at(-1);
     if (!v) return null;
     const preview = heard.get(v.track.id) ?? (await deezer.single(v.track.id)).preview;
+    heard.delete(v.track.id);
     return { track: { ...v.track, preview, ...(v.first && { again: true }) }, list: v.list ?? null, cat: v.cat ?? null, state: run({ do: "undo", at: Date.now(), id: v.track.id, ...(v.first && { again: true }) }) };
   },
   playlist: (b) => {

@@ -941,8 +941,12 @@ async function refresh() {
     const old = JSON.stringify(data), now = await api      ("pull");
     if (busy || pick || JSON.stringify(now) === old) return;
     data = now;
+    // Schon auf dem anderen Gerät gewischt: hier nicht nochmal zeigen.
+    const done = new Map(data.votes.map((v) => [v.track.id, v]));
+    queue = queue.filter((t, i) => !i || (t.again ? !done.get(t.id)?.first : !done.has(t.id)));
     if (target != null && !data.playlists.some((p) => p.id === target)) aim(data.playlists.find((p) => p.also?.includes(target ))?.id ?? null);
-    if (view !== "entdecken") draw[view](); else drawContext();
+    if (view === "entdecken") drawContext();
+    else { const at = views[view].querySelector(".liste")?.scrollTop ?? 0; draw[view](); views[view].querySelector(".liste")?.scrollTo(0, at); }
   } catch { /* beim nächsten Mal */ }
 }
 async function boot() {
@@ -971,5 +975,5 @@ else {
     if (Date.now() - away > 5000) void refresh();
   });
   addEventListener("online", () => void refresh());
-  setInterval(() => { if (!document.hidden) void refresh(); }, 60_000); // beide Geräte gleichzeitig offen
+  setInterval(() => { if (!document.hidden) void refresh(); }, 15_000); // beide Geräte gleichzeitig offen
 }
