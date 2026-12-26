@@ -882,7 +882,9 @@ const LOGOS                                   = { 1: ["icon.svg", tx("Plattenspi
 function applyLogo() {
   const n = prefs.logo in LOGOS ? prefs.logo : 1;
   document.querySelector                 ("link[rel=icon]") .href = LOGOS[n][0];
-  document.querySelector                 ("link[rel=manifest]") .href = n === 1 ? "manifest.webmanifest" : `manifest-${n}.webmanifest`;
+  // Steht absichtlich nicht in index.html: Beim Installieren nimmt Chrome sonst das zuerst gemeldete Logo.
+  document.querySelector("link[rel=manifest]")?.remove();
+  document.head.append(h("link", { rel: "manifest", href: n === 1 ? "manifest.webmanifest" : `manifest-${n}.webmanifest` }));
 }
 applyLogo();
 const logoPicker = () => h("div", { className: "logos" }, ...Object.entries(LOGOS).map(([n, [src, name]]) =>
