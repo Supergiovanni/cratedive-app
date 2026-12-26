@@ -876,26 +876,34 @@ function intro() {
 }
 
 /* ---------- Wischen und Tasten ---------- */
-// Es zählt immer die stärkere Richtung. Nach unten passiert nichts.
-let from                          = null;
+// Der Daumen macht Bögen. Darum zählt die Richtung, in die es losgeht, nicht der Endpunkt.
+let from                                                                             = null;
 function pull(e              ) {
-  const dx = e.clientX - from [0], dy = e.clientY - from [1], side = Math.abs(dx) >= Math.abs(dy);
-  const r         = side ? (dx > 0 ? "yes" : "no") : dy < 0 ? "bit" : "skip";
-  return { dx, dy, r, p: Math.min(1, Math.max(Math.abs(dx), Math.abs(dy)) / Math.min(130, deck.clientWidth * 0.28)), far: Math.hypot(dx, dy) };
+  const f = from , x = e.clientX - f.x, y = e.clientY - f.y, far = Math.hypot(x, y);
+  if (f.side === undefined && far >= 16) f.side = Math.abs(x) > Math.abs(y);
+  const side = f.side ?? Math.abs(x) > Math.abs(y), way = side ? x : y;
+  const r         = side ? (way > 0 ? "yes" : "no") : way < 0 ? "bit" : "skip";
+  const quick = e.timeStamp - f.at < 260 && Math.abs(way) >= 40; // kurzer Schwung reicht
+  return { dx: side ? x : 0, dy: side ? 0 : y, r, p: Math.min(1, Math.abs(way) / Math.min(130, deck.clientWidth * 0.28)), far, quick };
 }
 function setPull(x = 0, y = 0, p = 0, r                = null) {
   const s = stage.style;
   s.setProperty("--dx", x + "px"); s.setProperty("--dy", y + "px"); s.setProperty("--zug", String(p));
   if (r) stage.dataset.zug = CSS_NAME[r]; else delete stage.dataset.zug;
 }
-deck.addEventListener("pointerdown", (e) => { if (e.button || busy) return; if (pick) return closePick(); from = [e.clientX, e.clientY]; deck.setPointerCapture(e.pointerId); stage.classList.add("zieht"); });
+stage.addEventListener("pointerdown", (e) => {
+  const on = e.target           , inside = deck.contains(on);
+  // Mit dem Finger darf man überall auf der Seite ansetzen, mit der Maus nur auf der Platte.
+  if (e.button || busy || !e.isPrimary || on.closest("button,input") || (!inside && e.pointerType === "mouse")) return;
+  if (pick) return closePick();
+  from = { x: e.clientX, y: e.clientY, at: e.timeStamp, deck: inside }; deck.setPointerCapture(e.pointerId); stage.classList.add("zieht"); });
 deck.addEventListener("pointermove", (e) => { if (from) { const q = pull(e); setPull(q.dx, q.dy, q.p, q.r); } });
 const drop = (e              , ok         ) => {
   if (!from) return;
-  const q = pull(e);
+  const q = pull(e), inside = from.deck;
   from = null;
   stage.classList.remove("zieht");
-  if (ok && q.p >= 1) decide(q.r); else if (ok && q.far < (e.pointerType === "mouse" ? 6 : 16)) toggle(); // Finger wackeln
+  if (ok && (q.p >= 1 || q.quick)) decide(q.r); else if (ok && inside && q.far < (e.pointerType === "mouse" ? 6 : 16)) toggle(); // Finger wackeln
   setPull();
 };
 deck.addEventListener("pointerup", (e) => drop(e, true));

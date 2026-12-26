@@ -204,3 +204,4 @@ section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{
 @media(max-width:480px){.auswaehlen{padding:22px 16px 0}.wahl{padding:8px 13px;font-size:15px}}
 .deezer{position:fixed;left:0;bottom:0;width:2px;height:2px;border:0;opacity:.01;pointer-events:none}
 @media(pointer:coarse){.auswaehlen input{scroll-margin-top:16px}.auswaehlen:has(input:focus) .auswahlreihe:nth-of-type(2){min-height:70dvh;align-content:start}}
+@media(pointer:coarse){.buehne{touch-action:none;user-select:none;-webkit-user-select:none}}
