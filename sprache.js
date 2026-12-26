@@ -66,6 +66,7 @@ export const TEXTS                                         = { en: {
   "Spotify bremst gerade. Versuch es in {0} Minuten nochmal": "Spotify is slowing us down. Try again in {0} minutes", "abgelehnt": "declined", "Spotify antwortet gerade nicht richtig": "Spotify isn't responding properly right now",
   "Der Zeitplan hat sich seit {0} nicht gemeldet. Vielleicht ist sein Spotify-Zugang nach 180 Tagen abgelaufen": "The hourly job hasn't reported since {0}. Its Spotify access may have expired after 180 days", "Keiner dieser Songs wurde bei Spotify gefunden": "None of these songs were found on Spotify",
   "Filme und Spiele": "Movies and games", "Soul und Funk": "Soul and funk", "Klassik": "Classical", "Deezer ist nicht erreichbar": "Can't reach Deezer", "Fehler": "error", "Deezer ist gerade überlastet": "Deezer is overloaded right now", "Nach Playlist filtern": "Filter by playlist",
+  "Gilt für dieses Gerät. Auf dem Startbildschirm siehst du es sicher nach dem Neuinstallieren.": "For this device. On the home screen you'll see it for sure after reinstalling.", "Plattenspieler": "Turntable", "Fliegende Platte": "Flying record", "Rillen und Balken": "Grooves and bars",
   "Bau dir Playlists aus gewischten Songs, Vorschlägen und allem, was du suchst.": "Build playlists from swiped songs, suggestions and anything you search for.", "Dafür wischen": "Swipe for it", "Songs hinzufügen": "Add songs", "Song oder Künstler suchen": "Search for a song or artist", "Drin": "Added", "Hinzufügen": "Add", "Aus Gewischt": "From Swiped", "Mehr Vorschläge": "More suggestions", "Alle Songs": "All songs", "Andere Playlist …": "Another playlist …",
 }, es: {
   "Kopieren": "Copiar",
@@ -340,6 +341,7 @@ export const TEXTS                                         = { en: {
   "Fehler": "error",
   "Deezer ist gerade überlastet": "Deezer está saturado ahora mismo",
   "Nach Playlist filtern": "Filtrar por lista",
+  "Gilt für dieses Gerät. Auf dem Startbildschirm siehst du es sicher nach dem Neuinstallieren.": "Para este dispositivo. En la pantalla de inicio lo verás seguro tras reinstalar.", "Plattenspieler": "Tocadiscos", "Fliegende Platte": "Disco volador", "Rillen und Balken": "Surcos y barras",
   "Bau dir Playlists aus gewischten Songs, Vorschlägen und allem, was du suchst.": "Crea listas con canciones deslizadas, sugerencias y todo lo que busques.", "Dafür wischen": "Deslizar para ella", "Songs hinzufügen": "Añadir canciones", "Song oder Künstler suchen": "Buscar canción o artista", "Drin": "Dentro", "Hinzufügen": "Añadir", "Aus Gewischt": "De Deslizadas", "Mehr Vorschläge": "Más sugerencias", "Alle Songs": "Todas las canciones", "Andere Playlist …": "Otra lista …",
 } };
 

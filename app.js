@@ -218,7 +218,7 @@ const LEVELS                                  = {
   sparen: [tx("Sparsam"), tx("Die Platte steht still, nichts bewegt sich. Cover und Farben bleiben.")],
   extrem: [tx("Extrem sparen"), tx("Schwarzer Bildschirm, keine Bilder, keine Animationen. Nur Musik und Text.")],
 };
-const prefs = { ask: true, intro: false, wish: { genres: [], artists: [] }        , level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
+const prefs = { logo: 1, ask: true, intro: false, wish: { genres: [], artists: [] }        , level: "mittel"         , bw: false, auto: true, volume: 0.5, ...JSON.parse(localStorage.getItem("einstellungen") ?? "{}") };
 if (matchMedia("(pointer: coarse)").matches) prefs.volume = 1; // Handys haben eigene Lautstärketasten
 const keep = () => localStorage.setItem("einstellungen", JSON.stringify(prefs));
 let battery      = null, low = false;
@@ -833,6 +833,7 @@ const draw                           = {
       toggleBox("bw", tx("Schwarz-Weiß"), tx("Lässt sich mit jeder Stufe kombinieren.")),
       battery ? toggleBox("auto", tx("Bei wenig Akku automatisch sparen"), tx("Ab 20 Prozent ohne Ladekabel schaltet die App auf Sparsam.")) : null,
       h("header", {}, h("h2", {}, "Sprache / Language")), languagePicker(),
+      h("header", {}, h("h2", {}, "Logo"), h("p", {}, tx("Gilt für dieses Gerät. Auf dem Startbildschirm siehst du es sicher nach dem Neuinstallieren."))), logoPicker(),
       ...spotifySettings(),
       ...timerSettings(),
       h("header", {}, h("h2", {}, tx("Gesperrte Künstler")), h("p", {}, tx("Diese Künstler werden dir nie vorgeschlagen."))),
@@ -876,6 +877,16 @@ function firstSteps(repo                  ) {
       h("li", {}, tx("Will der Browser ihn als Passwort speichern, lehn ab."))),
     h("p", {}, tx("Schon eingerichtet und der Schlüssel ist nach 90 Tagen abgelaufen? Dann reichen Schritt 2 und 3.")));
 }
+/** Logo: Bild im Browser-Tab und auf dem Startbildschirm. */
+const LOGOS                                   = { 1: ["icon.svg", tx("Plattenspieler")], 2: ["logo-2.svg", tx("Fliegende Platte")], 3: ["logo-3.svg", tx("Rillen und Balken")] };
+function applyLogo() {
+  const n = prefs.logo in LOGOS ? prefs.logo : 1;
+  document.querySelector                 ("link[rel=icon]") .href = LOGOS[n][0];
+  document.querySelector                 ("link[rel=manifest]") .href = n === 1 ? "manifest.webmanifest" : `manifest-${n}.webmanifest`;
+}
+applyLogo();
+const logoPicker = () => h("div", { className: "logos" }, ...Object.entries(LOGOS).map(([n, [src, name]]) =>
+  h("label", {}, h("input", { type: "radio", name: "logo", checked: prefs.logo === Number(n), onchange: () => { prefs.logo = Number(n); keep(); applyLogo(); } }), h("img", { src, alt: "" }), h("span", {}, name))));
 const languagePicker = () => {
   const s = h                   ("select", { className: "sprachwahl", "aria-label": "Sprache / Language", onchange: () => setLanguage(s.value) }, ...Object.entries(LANGUAGES).map(([k, name]) => h("option", { value: k, selected: k === LANG }, name)));
   return s;
