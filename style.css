@@ -182,7 +182,7 @@ section:not(.entdecken) header p{flex-basis:100%}section:not(.entdecken) header{
 /* ---------- Einrichten ---------- */
 .zeitplan header{padding-top:46px}.werte{display:grid;gap:12px;margin:10px 0 4px}.sperren .werte code{display:table}.sperren .werte button{padding:8px 0;margin-right:16px}
 .willkommen details{background:var(--fl);border-radius:16px;padding:0 18px}.willkommen summary{cursor:pointer;font-weight:700;padding:14px 0}.willkommen details .schritte{padding:0 0 12px 20px;list-style:decimal}.willkommen details p{opacity:.85;font-size:15px;padding-bottom:16px}
-@media(pointer:fine){.sperren,.raenge,.blatt{scrollbar-width:thin;scrollbar-color:var(--li) transparent}}
+@media(pointer:fine){*{scrollbar-width:thin;scrollbar-color:var(--li) transparent}}
 
 /* ---------- Einführung ---------- */
 .fenster{margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;border:1px solid var(--li);border-radius:26px;padding:28px 24px;background:var(--geraet);color:var(--tx)}.fenster::backdrop{background:#000a}.einfuehrung{text-align:center}
