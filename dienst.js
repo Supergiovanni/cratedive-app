@@ -136,6 +136,7 @@ const ROUTES                                      = {
     const s = current(), list = sources(...basis(s, null)).filter((x) => x.weight > 0).sort((a, b) => b.weight - a.weight).map((x) => x.artist);
     return [...list, ...spotify.shared.top.filter((a) => !list.some((x) => x.id === a.id))].slice(0, 12);
   },
+  "tracks/search": async (b) => (await deezer.searchTracks(text(b.q))).filter((t) => t.preview),
   "artists/search": (b) => deezer.searchArtists(text(b.q)),
   vote: (b) => {
     const { again, ...track } = b.track;
@@ -154,7 +155,7 @@ const ROUTES                                      = {
   playlist: (b) => {
     const name = text(b.name), at = Date.now(), songs           = b.songs ?? [];
     if (["create", "rename"].includes(b.do) && !name) throw new Error(tx("Es fehlt ein Name"));
-    return run(b.do === "create" ? { do: "create", at, id: at, name, songs } : b.do === "rename" ? { do: "rename", at, id: b.id, name } : b.do === "delete" ? { do: "delete", at, id: b.id } : { do: b.do, at, id: b.id, songs });
+    return run(b.do === "create" ? { do: "create", at, id: at, name, songs } : b.do === "rename" ? { do: "rename", at, id: b.id, name } : b.do === "delete" ? { do: "delete", at, id: b.id } : { do: b.do, at, id: b.id, songs, ...(b.tracks && { tracks: b.tracks.map((t       ) => ({ ...t, preview: "", reason: "" })) }) });
   },
   block: (b) => run({ do: "block", at: Date.now(), name: text(b.name), on: b.on === true }),
   reset: async () => { await backup(); const s = run({ do: "reset", at: Date.now() }); await flush(); return s; },

@@ -515,6 +515,17 @@ function fits(p          , t       )         {
   const same = p.songs.filter((s) => s.track.artist_id === t.artist_id).length, genre = p.songs.filter((s) => t.genre && s.track.genre === t.genre).length;
   return (t.genre && p.name.toLowerCase().includes(t.genre.toLowerCase()) ? 4 : 0) + Math.min(3, same) + (genre * 2) / (p.songs.length || 1);
 }
+/** Genres älterer Swipes, einmal nachgeschlagen */
+const genres = new Map                ();
+const withGenre = (t       )        => (t.genre ? t : { ...t, genre: genres.get(t.id) });
+/** Wohin passt diese Auswahl am besten? Sonst wird das häufigste Genre als Name vorgeschlagen. */
+function guess(list         )                                     {
+  const all = list.map(withGenre), scored = data.playlists.filter((p) => !list.every((t) => p.songs.some((s) => s.track.id === t.id)))
+    .map((p) => ({ p, n: all.reduce((n, t) => n + fits(p, t), 0) / (all.length || 1) })).sort((a, b) => b.n - a.n);
+  const count = new Map                ();
+  for (const t of all) if (t.genre) count.set(t.genre, (count.get(t.genre) ?? 0) + 1);
+  return { best: scored[0]?.n >= 1 ? scored[0].p : undefined, genre: [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "" };
+}
 /** Ja, Nein und so weiter aus Tasten, Knöpfen und Wischen. Ja fragt bei Bedarf nach der Playlist. */
 function decide(r        ) {
   if (r === "yes" && target == null && prefs.ask) return pick ? void choose(pick.at) : openPick();
@@ -647,6 +658,64 @@ const row = (t       , note        , box                    , ...more           
   h("button", { type: "button", "data-play": t.id, onclick: (e       ) => { e.preventDefault(); if (playing === t.id && !audio.paused) audio.pause(); else void playFresh(t.id); } }, tx("Anhören")), ...more);
 const songs = (n        ) => (n === 1 ? "1 Song" : `${n} Songs`);
 
+function newList() {
+  const name = h                  ("input", { type: "text", maxLength: 80, placeholder: tx("Name der neuen Playlist"), "aria-label": tx("Name der neuen Playlist") });
+  return h("form", { className: "neueliste", onsubmit: async (e       ) => {
+    e.preventDefault();
+    const n = name.value.trim();
+    if (!n) return name.focus();
+    if (!(await change("playlist", { do: "create", name: n, songs: [] }))) return;
+    open = data.playlists.find((p) => p.name.toLowerCase() === n.toLowerCase())?.id ?? null;
+    draw.playlists();
+    if (open != null) adder(open);
+  } }, name, h("button", { className: "haupttat" }, tx("Playlist erstellen")));
+}
+/** Fenster zum Füllen einer Playlist: Gewischtes, Vorschläge und die Suche über alle Songs. */
+function adder(id        ) {
+  const list = () => data.playlists.find((p) => p.id === id || p.also?.includes(id)), inside = (t       ) => !!list()?.songs.some((s) => s.track.id === t.id);
+  const start = list();
+  if (!start) return;
+  const field = h                  ("input", { type: "search", maxLength: 80, placeholder: tx("Song oder Künstler suchen"), "aria-label": tx("Song oder Künstler suchen"), autocomplete: "off", spellcheck: false }), results = h("div", { className: "funde" });
+  let ideas          = [], loading = false, turn = 0, timer = 0;
+  const item = (t       ) => {
+    const put = h("button", { type: "button", className: "wahl", onclick: async () => { const on = inside(t); if (await change("playlist", { do: on ? "remove" : "add", id, songs: [t.id], ...(!on && { tracks: [t] }) })) mark(); } });
+    const mark = () => { const on = inside(t); put.setAttribute("aria-pressed", String(on)); put.textContent = on ? tx("Drin") : tx("Hinzufügen"); };
+    mark();
+    return h("li", {}, level() === "extrem" ? null : h("img", { alt: "", loading: "lazy", src: t.cover.replace("1000x1000", "120x120") }), h("span", {}, h("b", {}, t.title), h("small", {}, t.artist)),
+      h("button", { type: "button", "data-play": t.id, onclick: () => { if (playing === t.id && !audio.paused) audio.pause(); else void playFresh(t.id); } }, tx("Anhören")), put);
+  };
+  const group = (title        , tracks         , ...more                        ) => [h("h3", {}, title), h("ul", {}, ...tracks.map(item)), ...more];
+  const mine = () => data.votes.filter((v) => v.rating === "yes" || v.rating === "bit").map((v) => v.track).reverse();
+  const more = async () => {
+    if (loading) return;
+    loading = true; plain();
+    const p = list();
+    try { ideas.push(...(await api         ("next", { cat: "foryou", list: p?.songs.length ? p.id : null, exclude: ideas, wish: prefs.wish })).filter((t) => !t.again && !ideas.some((x) => x.id === t.id))); } catch (e) { complain(e); }
+    loading = false;
+    if (box.isConnected && !field.value.trim()) plain();
+  };
+  const fresh = mine().filter((t) => !inside(t)).map((t) => ({ t, n: fits(start, withGenre(t)) })).sort((a, b) => b.n - a.n).slice(0, 12).map((x) => x.t);
+  const plain = () => { results.replaceChildren(...[...(fresh.length ? group(tx("Aus Gewischt"), fresh) : []), ...group(tx("Vorschläge"), ideas, h("button", { type: "button", className: "still", disabled: loading, onclick: more }, loading ? tx("Suche Songs …") : tx("Mehr Vorschläge")))]); status(); };
+  field.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = field.value.trim(), me = ++turn;
+    if (!q) return plain();
+    timer = setTimeout(async () => {
+      const words = q.toLowerCase().split(/\s+/), own = mine().filter((t) => words.every((w) => (t.title + " " + t.artist).toLowerCase().includes(w))).slice(0, 8);
+      const found = (await api         ("tracks/search", { q }).catch((e) => { complain(e); return []           ; })).filter((t) => !own.some((x) => x.id === t.id));
+      if (me !== turn) return;
+      results.replaceChildren(...[...(own.length ? group(tx("Aus Gewischt"), own) : []), ...(found.length ? group(tx("Alle Songs"), found) : own.length ? [] : [h("p", {}, tx("Nichts gefunden."))])]);
+      results.scrollTop = 0;
+      status();
+    }, 300);
+  });
+  const box = h                   ("dialog", { className: "fenster fuellen", "aria-label": tx("Songs hinzufügen"), onclose: () => { box.remove(); draw.playlists(); } },
+    h("div", { className: "kopf" }, h("h2", {}, start.name), h("button", { type: "button", className: "haupttat", onclick: () => box.close() }, tx("Fertig"))), field, results);
+  body.append(box);
+  box.showModal();
+  void more();
+}
+
 const draw                           = {
   entdecken() { drawContext(); if (queue[0]) { void paint(queue[0]); void recolor(queue[0]); } status(); },
   gewischt() {
@@ -657,11 +726,36 @@ const draw                           = {
     const send = async (what        , id         ) => { if (await change("playlist", { ...what, songs: chosen() })) { picked.clear(); open = id ?? data.playlists[data.playlists.length - 1].id; go("playlists"); } };
     const name = h                  ("input", { type: "text", maxLength: 80, placeholder: tx("Name der neuen Playlist"), "aria-label": tx("Name der neuen Playlist") });
     const count = h("strong"), all = h("button", { type: "button", onclick: () => { if (picked.size === list.length) picked.clear(); else list.forEach((v) => picked.add(v.track.id)); draw.gewischt(); } });
+    // Die passende Playlist steht schon als großer Knopf da, der Rest in der Liste daneben.
+    let best                      , typed = false;
+    const target1 = h("button", { type: "button", onclick: () => { if (best) void send({ do: "add", id: best.id }, best.id); } });
+    const others = h                   ("select", { className: "sprachwahl", "aria-label": tx("Andere Playlist …"), onchange: () => { const id = Number(others.value); if (id) void send({ do: "add", id }, id); } });
+    const make = h("button", {}, tx("Playlist erstellen"));
+    name.addEventListener("input", () => { typed = true; });
+    const suggest = () => {
+      const tracks = list.filter((v) => picked.has(v.track.id)).map((v) => v.track), g = guess(tracks);
+      best = g.best;
+      target1.hidden = !best;
+      target1.className = "haupttat";
+      target1.textContent = best ? tx("Zu ") + best.name : "";
+      make.className = best ? "" : "haupttat";
+      if (!typed) name.value = best || data.playlists.some((p) => p.name.toLowerCase() === g.genre.toLowerCase()) ? "" : g.genre;
+      const rest = data.playlists.filter((p) => p !== best);
+      others.hidden = !rest.length;
+      others.replaceChildren(h("option", { value: 0 }, tx("Andere Playlist …")), ...rest.map((p) => h("option", { value: p.id }, p.name)));
+      return tracks;
+    };
+    const look = async () => {
+      const open = suggest().filter((t) => !t.genre && !genres.has(t.id)).slice(0, 8);
+      if (!open.length) return;
+      await Promise.all(open.map(async (t) => genres.set(t.id, await api        ("genre", { id: t.id }).catch(() => ""))));
+      if (bar.isConnected) suggest();
+    };
     const bar = h("form", { className: "auswahl", onsubmit: (e       ) => { e.preventDefault(); const n = name.value.trim(); if (!n) return name.focus(); void send({ do: "create", name: n }); } },
-      count, name, h("button", { className: "haupttat" }, tx("Playlist erstellen")), ...data.playlists.map((p) => h("button", { type: "button", onclick: () => send({ do: "add", id: p.id }, p.id) }, tx("Zu ") + p.name)));
+      count, target1, others, name, make);
     const byList = h                   ("select", { className: "sprachwahl", "aria-label": tx("Nach Playlist filtern"), onchange: () => { sieveList = Number(byList.value); if (sieve === "offen") sieve = "alle"; picked.clear(); draw.gewischt(); } },
       h("option", { value: 0 }, tx("Alle Playlists")), ...data.playlists.map((p) => h("option", { value: p.id, selected: p.id === sieveList }, p.name)));
-    const refresh = () => { bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
+    const refresh = () => { if (picked.size) void look(); bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
     views.gewischt.replaceChildren(...[h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), list.length ? all : null),
       h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; if (k === "offen") sieveList = 0; picked.clear(); draw.gewischt(); }), byList),
       list.length ? null  : h("p", { className: "leer" }, tx("Hier ist nichts.")),
@@ -702,7 +796,7 @@ const draw                           = {
   playlists() {
     const v = views.playlists, p = data.playlists.find((x) => x.id === open);
     v.classList.toggle("offen", !!p);
-    if (!p) return v.replaceChildren(h("header", {}, h("h2", {}, "Playlists"), h("p", {}, tx("Neue Playlists baust du aus deinen gewischten Songs."))),
+    if (!p) return v.replaceChildren(h("header", {}, h("h2", {}, "Playlists"), h("p", {}, tx("Bau dir Playlists aus gewischten Songs, Vorschlägen und allem, was du suchst."))), newList(),
       h("div", { className: "kacheln" }, ...data.playlists.map((x) => h("button", { className: "kachel", onclick: () => { open = x.id; draw.playlists(); } },
         level() === "extrem" ? null : h("span", { className: "stapel" }, ...x.songs.slice(0, 4).map((s) => h("img", { alt: "", src: s.track.cover.replace("1000x1000", "250x250") }))), h("b", {}, x.name), h("small", {}, songs(x.songs.length))))));
     const edit = async (what        ) => { if (await change("playlist", { id: p.id, ...what })) draw.playlists(); };
@@ -725,7 +819,8 @@ const draw                           = {
       void edit({ do: "delete" });
     } }, tx("Playlist löschen"));
     v.replaceChildren(h("header", {}, h("button", { onclick: () => { open = null; draw.playlists(); } }, tx("Alle Playlists")), title, h("p", {}, songs(p.songs.length)), rename, send,
-      p.songs.length ? h("button", { className: "haupttat", onclick: () => { aim(p.id); go("entdecken"); } }, tx("Songs dafür suchen")) : null),
+      p.songs.length ? h("button", { className: "haupttat", onclick: () => { aim(p.id); go("entdecken"); } }, tx("Dafür wischen")) : null,
+      h("button", { className: "haupttat", onclick: () => adder(p.id) }, tx("Songs hinzufügen"))),
       h("div", { className: "liste" }, ...p.songs.map((s) => row(s.track, s.weight < 1 ? tx("vielleicht") : "", null, h("button", { onclick: () => edit({ do: "remove", songs: [s.track.id] }) }, tx("Entfernen")))), remove));
     status();
   },

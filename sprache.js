@@ -38,9 +38,9 @@ export const TEXTS                                         = { en: {
   "Name der neuen Playlist": "Name of the new playlist", "Playlist erstellen": "Create playlist", "Zu ": "Add to ", "{0} ausgewählt": "{0} selected", "Keine auswählen": "Select none", "Alle auswählen": "Select all", "{0}. Hak an, was zusammengehört.": "{0}. Tick what belongs together.", "vielleicht": "maybe",
   "Gehört": "Played", "Statistik": "Stats", "Musik zeigen": "Show music", "Hörbücher zeigen": "Show audiobooks", "Alles": "All time", "Hier siehst du, was du in Spotify hörst.": "See what you play on Spotify here.", "Mit Spotify verbinden": "Connect Spotify", "Fragt Spotify …": "Asking Spotify …",
   "Für diese Ranglisten muss Spotify auf diesem Gerät verbunden sein.": "For these rankings, Spotify has to be connected on this device.", "Fragt Spotify und sortiert Hörbücher aus. Beim ersten Mal dauert das etwas …": "Asking Spotify and sorting out audiobooks. The first time takes a moment …",
-  "Neue Playlists baust du aus deinen gewischten Songs.": "Build new playlists from your swiped songs.", "Name der Playlist": "Playlist name", "Speichern": "Save", "Umbenennen": "Rename", "Überträgt …": "Transferring …",
+ "Name der Playlist": "Playlist name", "Speichern": "Save", "Umbenennen": "Rename", "Überträgt …": "Transferring …",
   "„{0}“ ist jetzt in Spotify, mit {1}.": "“{0}” is now in Spotify, with {1}.", "{0} in Spotify ergänzt.": "Added {0} in Spotify.", "In Spotify ist schon alles drin.": "Spotify already has everything.", " Nicht gefunden: {0}.": " Not found: {0}.", "In Spotify ergänzen": "Update in Spotify", "In Spotify anlegen": "Create in Spotify",
-  "„{0}“ mit {1} wirklich löschen? Nochmal drücken.": "Really delete “{0}” with {1}? Press again.", "Playlist löschen": "Delete playlist", "Alle Playlists": "All playlists", "Songs dafür suchen": "Find songs for it", "Entfernen": "Remove",
+  "„{0}“ mit {1} wirklich löschen? Nochmal drücken.": "Really delete “{0}” with {1}? Press again.", "Playlist löschen": "Delete playlist", "Alle Playlists": "All playlists", "Entfernen": "Remove",
   "Künstler eingeben": "Enter an artist", "Künstler sperren": "Block artist", "Leistung": "Performance", "Akku ist niedrig, gerade läuft Sparsam.": "Battery is low, Saver is on.", "Schwarz-Weiß": "Black and white", "Lässt sich mit jeder Stufe kombinieren.": "Works with every level.",
   "Bei wenig Akku automatisch sparen": "Save automatically on low battery", "Ab 20 Prozent ohne Ladekabel schaltet die App auf Sparsam.": "At 20 percent and unplugged, the app switches to Saver.", "Gesperrte Künstler": "Blocked artists", "Diese Künstler werden dir nie vorgeschlagen.": "These artists are never suggested to you.", "Sperren": "Block", "Freigeben": "Unblock", "Gerade ist niemand gesperrt.": "Nobody is blocked right now.",
   "Alle Swipes zurücksetzen": "Reset all swipes", "Wirklich alle {0} zurücksetzen? Nochmal drücken.": "Really reset all {0}? Press again.", "Sichert und setzt zurück …": "Backing up and resetting …", "Zurückgesetzt. Der alte Stand liegt im Ordner „sicherung“ in deinem privaten Projekt.": "Reset. The old state is in the folder “sicherung” in your private repository.",
@@ -66,6 +66,7 @@ export const TEXTS                                         = { en: {
   "Spotify bremst gerade. Versuch es in {0} Minuten nochmal": "Spotify is slowing us down. Try again in {0} minutes", "abgelehnt": "declined", "Spotify antwortet gerade nicht richtig": "Spotify isn't responding properly right now",
   "Der Zeitplan hat sich seit {0} nicht gemeldet. Vielleicht ist sein Spotify-Zugang nach 180 Tagen abgelaufen": "The hourly job hasn't reported since {0}. Its Spotify access may have expired after 180 days", "Keiner dieser Songs wurde bei Spotify gefunden": "None of these songs were found on Spotify",
   "Filme und Spiele": "Movies and games", "Soul und Funk": "Soul and funk", "Klassik": "Classical", "Deezer ist nicht erreichbar": "Can't reach Deezer", "Fehler": "error", "Deezer ist gerade überlastet": "Deezer is overloaded right now", "Nach Playlist filtern": "Filter by playlist",
+  "Bau dir Playlists aus gewischten Songs, Vorschlägen und allem, was du suchst.": "Build playlists from swiped songs, suggestions and anything you search for.", "Dafür wischen": "Swipe for it", "Songs hinzufügen": "Add songs", "Song oder Künstler suchen": "Search for a song or artist", "Drin": "Added", "Hinzufügen": "Add", "Aus Gewischt": "From Swiped", "Mehr Vorschläge": "More suggestions", "Alle Songs": "All songs", "Andere Playlist …": "Another playlist …",
 }, es: {
   "Kopieren": "Copiar",
   "Kopiert": "Copiado",
@@ -217,7 +218,6 @@ export const TEXTS                                         = { en: {
   "Fragt Spotify …": "Preguntando a Spotify …",
   "Für diese Ranglisten muss Spotify auf diesem Gerät verbunden sein.": "Para estas clasificaciones, Spotify debe estar conectado en este dispositivo.",
   "Fragt Spotify und sortiert Hörbücher aus. Beim ersten Mal dauert das etwas …": "Preguntando a Spotify y apartando audiolibros. La primera vez tarda un poco …",
-  "Neue Playlists baust du aus deinen gewischten Songs.": "Crea listas nuevas con las canciones que has deslizado.",
   "Name der Playlist": "Nombre de la lista",
   "Speichern": "Guardar",
   "Umbenennen": "Renombrar",
@@ -231,7 +231,6 @@ export const TEXTS                                         = { en: {
   "„{0}“ mit {1} wirklich löschen? Nochmal drücken.": "¿Seguro que quieres borrar «{0}» con {1}? Pulsa otra vez.",
   "Playlist löschen": "Borrar lista",
   "Alle Playlists": "Todas las listas",
-  "Songs dafür suchen": "Buscar canciones para ella",
   "Entfernen": "Quitar",
   "Künstler eingeben": "Escribe un artista",
   "Künstler sperren": "Bloquear artista",
@@ -341,6 +340,7 @@ export const TEXTS                                         = { en: {
   "Fehler": "error",
   "Deezer ist gerade überlastet": "Deezer está saturado ahora mismo",
   "Nach Playlist filtern": "Filtrar por lista",
+  "Bau dir Playlists aus gewischten Songs, Vorschlägen und allem, was du suchst.": "Crea listas con canciones deslizadas, sugerencias y todo lo que busques.", "Dafür wischen": "Deslizar para ella", "Songs hinzufügen": "Añadir canciones", "Song oder Künstler suchen": "Buscar canción o artista", "Drin": "Dentro", "Hinzufügen": "Añadir", "Aus Gewischt": "De Deslizadas", "Mehr Vorschläge": "Más sugerencias", "Alle Songs": "Todas las canciones", "Andere Playlist …": "Otra lista …",
 } };
 
 const BOX = "sprache", store = globalThis.localStorage;

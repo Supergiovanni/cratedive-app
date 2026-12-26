@@ -110,7 +110,7 @@ export const shuffle =    (list     , weight                             ) =>
                                                                                               
                                                
                                                                
-                                                         
+                                                                                                                 
                                               
                                 
                                               
@@ -148,7 +148,7 @@ export function apply(s       , op    )       {
       twin.songs.push(...swiped(op.songs).filter((x) => !twin.songs.some((y) => y.track.id === x.track.id)));
       break;
     }
-    case "add": { const p = list(op.id); if (p) p.songs = [...swiped(op.songs).filter((n) => !p.songs.some((x) => x.track.id === n.track.id)), ...p.songs]; break; }
+    case "add": { const p = list(op.id); if (p) p.songs = [...[...swiped(op.songs), ...(op.tracks ?? []).filter((t) => !s.votes.some((v) => v.track.id === t.id)).map((track) => ({ track, weight: 1 }))].filter((n) => !p.songs.some((x) => x.track.id === n.track.id)), ...p.songs]; break; }
     case "rename": { const p = list(op.id); if (p) p.name = op.name; break; }
     case "remove": {
       const p = list(op.id);

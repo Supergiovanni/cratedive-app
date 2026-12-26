@@ -67,6 +67,7 @@ export const isrc = async (id        ) => str((await get(`track/${id}`)).isrc);
 export const artist = async (name        ) => artists(await get("search/artist", { q: name, limit: 5 })).find((a) => same(a.name, name));
 export const related = async (id        ) => artists(await get(`artist/${id}/related`, { limit: 25 }));
 export const top = (id        , limit = 15) => tracks(`artist/${id}/top`, limit);
+export const searchTracks = async (q        ) => ((await get("search", { q, limit: 25 })).data ?? []).flatMap(track)           ;
 export const searchArtists = async (q        ) => artists(await get("search/artist", { q, limit: 8 }));
 /** Zufällige Songs aus einem der Radios dieses Genres, jedes Mal andere. */
 export async function radio(genre        )                   {
