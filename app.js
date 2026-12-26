@@ -634,7 +634,11 @@ audio.ontimeupdate = () => {
 };
 
 /* ---------- Listen ---------- */
-const swiped = () => data.votes.filter((v) => v.list == null && (v.rating === "yes" || v.rating === "bit")).reverse();
+                                       
+let sieve        = "alle";
+const inLists = () => new Set(data.playlists.flatMap((p) => p.songs.map((s) => s.track.id)));
+/** Alles Gewischte, Neuestes zuerst. „offen“: gefällt, liegt aber noch in keiner Playlist. */
+const swiped = () => { const sorted = inLists(); return data.votes.filter((v) => sieve === "alle" || (sieve === "offen" ? (v.rating === "yes" || v.rating === "bit") && !sorted.has(v.track.id) : v.rating === sieve)).reverse(); };
 const picked = new Set        ();
 let open                = null;
 const row = (t       , note        , box                    , ...more               ) => h(box ? "label" : "div", { className: "zeile" }, box,
@@ -648,7 +652,7 @@ const draw                           = {
   gewischt() {
     const list = swiped(), ids = new Set(list.map((v) => v.track.id));
     for (const id of picked) if (!ids.has(id)) picked.delete(id);
-    if (!list.length) return views.gewischt.replaceChildren(h("header", {}, h("h2", {}, tx("Gewischt"))), h("p", { className: "leer" }, tx("Noch leer. Was du beim freien Wischen mit Ja oder Vielleicht bewertest, landet hier.")));
+    if (!data.votes.length) return views.gewischt.replaceChildren(h("header", {}, h("h2", {}, tx("Gewischt"))), h("p", { className: "leer" }, tx("Noch leer. Alles, was du wischst, landet hier.")));
     const chosen = () => list.filter((v) => picked.has(v.track.id)).map((v) => v.track.id);
     const send = async (what        , id         ) => { if (await change("playlist", { ...what, songs: chosen() })) { picked.clear(); open = id ?? data.playlists[data.playlists.length - 1].id; go("playlists"); } };
     const name = h                  ("input", { type: "text", maxLength: 80, placeholder: tx("Name der neuen Playlist"), "aria-label": tx("Name der neuen Playlist") });
@@ -656,11 +660,13 @@ const draw                           = {
     const bar = h("form", { className: "auswahl", onsubmit: (e       ) => { e.preventDefault(); const n = name.value.trim(); if (!n) return name.focus(); void send({ do: "create", name: n }); } },
       count, name, h("button", { className: "haupttat" }, tx("Playlist erstellen")), ...data.playlists.map((p) => h("button", { type: "button", onclick: () => send({ do: "add", id: p.id }, p.id) }, tx("Zu ") + p.name)));
     const refresh = () => { bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
-    views.gewischt.replaceChildren(h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), all),
+    views.gewischt.replaceChildren(...[h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), list.length ? all : null),
+      h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; picked.clear(); draw.gewischt(); })),
+      list.length ? null  : h("p", { className: "leer" }, tx("Hier ist nichts.")),
       h("div", { className: "liste" }, ...list.map(({ track: t, rating }) => {
         const where = data.playlists.filter((p) => p.songs.some((s) => s.track.id === t.id)).map((p) => "in " + p.name);
-        return row(t, [rating === "bit" ? tx("vielleicht") : "", ...where].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
-      })), bar);
+        return row(t, [RATINGS[rating], ...where].filter(Boolean).join(", "), h("input", { type: "checkbox", checked: picked.has(t.id), "aria-label": t.title, onchange: (e     ) => { if (e.target.checked) picked.add(t.id); else picked.delete(t.id); refresh(); } }));
+      })), bar].filter(Boolean));
     refresh();
     status();
   },
