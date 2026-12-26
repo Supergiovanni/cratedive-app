@@ -117,7 +117,7 @@ export const shuffle =    (list     , weight                             ) =>
                      
 
 export function apply(s       , op    )       {
-  const list = (id         ) => s.playlists.find((p) => p.id === id);
+  const list = (id         ) => s.playlists.find((p) => p.id === id || (id != null && p.also?.includes(id)));
   const swiped = (ids          ) => ids.flatMap((id) => s.votes.find((v) => v.track.id === id) ?? []).map((v) => ({ track: v.track, weight: weightOf(v.rating) }));
   switch (op.do) {
     case "vote": {
@@ -139,7 +139,15 @@ export function apply(s       , op    )       {
       }
       break;
     }
-    case "create": if (!list(op.id)) s.playlists.push({ id: op.id, name: op.name, songs: swiped(op.songs) }); break;
+    case "create": {
+      if (list(op.id)) break;
+      // Zwei Geräte legen dieselbe Playlist an: eine daraus machen.
+      const twin = s.playlists.find((p) => p.name.toLowerCase() === op.name.toLowerCase());
+      if (!twin) { s.playlists.push({ id: op.id, name: op.name, songs: swiped(op.songs) }); break; }
+      twin.also = [...(twin.also ?? []), op.id];
+      twin.songs.push(...swiped(op.songs).filter((x) => !twin.songs.some((y) => y.track.id === x.track.id)));
+      break;
+    }
     case "add": { const p = list(op.id); if (p) p.songs = [...swiped(op.songs).filter((n) => !p.songs.some((x) => x.track.id === n.track.id)), ...p.songs]; break; }
     case "rename": { const p = list(op.id); if (p) p.name = op.name; break; }
     case "remove": {

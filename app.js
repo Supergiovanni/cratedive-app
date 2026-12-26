@@ -935,6 +935,16 @@ applyPrefs();
 go("entdecken");
 say("Suche Songs …");
 whenFailing(complain);
+async function refresh() {
+  if (busy || pick || document.querySelector("dialog[open]") || (document.activeElement                      )?.matches("input,select")) return;
+  try {
+    const old = JSON.stringify(data), now = await api      ("pull");
+    if (busy || pick || JSON.stringify(now) === old) return;
+    data = now;
+    if (target != null && !data.playlists.some((p) => p.id === target)) aim(data.playlists.find((p) => p.also?.includes(target ))?.id ?? null);
+    if (view !== "entdecken") draw[view](); else drawContext();
+  } catch { /* beim nächsten Mal */ }
+}
 async function boot() {
   [data] = await Promise.all([api      ("pull"), spotifyLogin.start()]);
   const back = await spotifyLogin.comeBack();
@@ -958,7 +968,8 @@ else {
   let away = 0;
   addEventListener("visibilitychange", async () => {
     if (document.hidden) { away = Date.now(); return; }
-    if (Date.now() - away < 6e4) return;
-    try { data = await api      ("pull"); if (view !== "entdecken") draw[view](); else drawContext(); } catch { /* beim nächsten Mal */ }
+    if (Date.now() - away > 5000) void refresh();
   });
+  addEventListener("online", () => void refresh());
+  setInterval(() => { if (!document.hidden) void refresh(); }, 60_000); // beide Geräte gleichzeitig offen
 }

@@ -128,7 +128,7 @@ const text = (x         ) => String(x ?? "").trim().slice(0, 80);
 /** Alles, was die Oberfläche fragen oder ändern kann. */
 const ROUTES                                      = {
   state: () => structuredClone(current()),
-  pull: async () => { await pull(); return structuredClone(current()); },
+  pull: async () => { await pull(); void flush().catch(() => {}); /* Liegengebliebenes sofort hinterher */ return structuredClone(current()); },
   next: (b) => next(b.cat, b.list, b.exclude, b.wish),
   /** Künstler, die du magst, als Vorschläge für die Auswahl */
   "artists/mine": () => {
