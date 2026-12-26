@@ -635,10 +635,10 @@ audio.ontimeupdate = () => {
 
 /* ---------- Listen ---------- */
                                        
-let sieve        = "alle";
+let sieve        = "alle", sieveList = 0; // Nummer der Playlist, 0 heißt egal
 const inLists = () => new Set(data.playlists.flatMap((p) => p.songs.map((s) => s.track.id)));
 /** Alles Gewischte, Neuestes zuerst. „offen“: gefällt, liegt aber noch in keiner Playlist. */
-const swiped = () => { const sorted = inLists(); return data.votes.filter((v) => sieve === "alle" || (sieve === "offen" ? (v.rating === "yes" || v.rating === "bit") && !sorted.has(v.track.id) : v.rating === sieve)).reverse(); };
+const swiped = () => { const sorted = inLists(), of = data.playlists.find((p) => p.id === sieveList)?.songs.map((s) => s.track.id); return data.votes.filter((v) => (!of || of.includes(v.track.id)) && (sieve === "alle" || (sieve === "offen" ? (v.rating === "yes" || v.rating === "bit") && !sorted.has(v.track.id) : v.rating === sieve))).reverse(); };
 const picked = new Set        ();
 let open                = null;
 const row = (t       , note        , box                    , ...more               ) => h(box ? "label" : "div", { className: "zeile" }, box,
@@ -659,9 +659,11 @@ const draw                           = {
     const count = h("strong"), all = h("button", { type: "button", onclick: () => { if (picked.size === list.length) picked.clear(); else list.forEach((v) => picked.add(v.track.id)); draw.gewischt(); } });
     const bar = h("form", { className: "auswahl", onsubmit: (e       ) => { e.preventDefault(); const n = name.value.trim(); if (!n) return name.focus(); void send({ do: "create", name: n }); } },
       count, name, h("button", { className: "haupttat" }, tx("Playlist erstellen")), ...data.playlists.map((p) => h("button", { type: "button", onclick: () => send({ do: "add", id: p.id }, p.id) }, tx("Zu ") + p.name)));
+    const byList = h                   ("select", { className: "sprachwahl", "aria-label": tx("Nach Playlist filtern"), onchange: () => { sieveList = Number(byList.value); if (sieve === "offen") sieve = "alle"; picked.clear(); draw.gewischt(); } },
+      h("option", { value: 0 }, tx("Alle Playlists")), ...data.playlists.map((p) => h("option", { value: p.id, selected: p.id === sieveList }, p.name)));
     const refresh = () => { bar.classList.toggle("da", picked.size > 0); count.textContent = tx("{0} ausgewählt", picked.size); all.textContent = picked.size === list.length ? tx("Keine auswählen") : tx("Alle auswählen"); };
     views.gewischt.replaceChildren(...[h("header", {}, h("h2", {}, tx("Gewischt")), h("p", {}, tx("{0}. Hak an, was zusammengehört.", songs(list.length))), list.length ? all : null),
-      h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; picked.clear(); draw.gewischt(); })),
+      h("div", { className: "leiste" }, pills({ alle: tx("Alle"), offen: tx("Noch einsortieren"), ...RATINGS }                         , sieve, (k) => { sieve = k; if (k === "offen") sieveList = 0; picked.clear(); draw.gewischt(); }), byList),
       list.length ? null  : h("p", { className: "leer" }, tx("Hier ist nichts.")),
       h("div", { className: "liste" }, ...list.map(({ track: t, rating }) => {
         const where = data.playlists.filter((p) => p.songs.some((s) => s.track.id === t.id)).map((p) => "in " + p.name);
